@@ -4,6 +4,7 @@ using System.Threading;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using CRC3D3.NotEnoughTranslator.Plugin.Hooks.UI;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 
@@ -93,6 +94,9 @@ public class NotEnoughTranslator : BaseUnityPlugin
     public static ConfigEntry<KeyboardShortcut> ReloadTranslateResourceShortcut;
     public static ConfigEntry<bool> EnableUITranslation;
     public static ConfigEntry<bool> EnableUISpriteReplace;
+    public static ConfigEntry<bool> EnableTMPFontReplace;
+    public static ConfigEntry<string> OverrideFontTextMeshPro;
+    public static ConfigEntry<string> FallbackFontTextMeshPro;
     public static ConfigEntry<bool> EnableTextTranslation;
     public static ConfigEntry<bool> EnableTextureReplacement;
     public static ConfigEntry<int> RegexTimeoutMilliseconds;
@@ -131,6 +135,16 @@ public class NotEnoughTranslator : BaseUnityPlugin
             "Override I2 text queries without changing the game language/覆盖 I2 文本查询，不改变游戏语言");
         EnableUISpriteReplace = Config.Bind("3UI", "EnableUISpriteReplace/启用UI精灵图替换", true,
             "Replace uGUI sprites by name with images from UI/Sprite/使用 UI/Sprite 中的图片按名称替换 uGUI 精灵");
+        EnableTMPFontReplace = Config.Bind("3UI", "EnableTMPFontReplace/启用 TMP 字体替换", true,
+            "Enable TextMesh Pro primary font replacement. Restart to apply.\n" +
+            "启用 TextMesh Pro 主字体替换。修改后重启游戏生效。");
+        OverrideFontTextMeshPro = Config.Bind("3UI", "OverrideFontTextMeshPro/替换 TMP 字体",
+            TmpFontReplacePatch.DefaultOverrideFontPath,
+            "TMP font AssetBundle path (relative to the game directory or absolute) or Unity Resources path. Empty disables it. Restart to apply.\n" +
+            "TMP 字体 AssetBundle 路径（相对游戏目录或绝对路径），也可填写 Unity Resources 路径。留空关闭，重启游戏后生效。");
+        FallbackFontTextMeshPro = Config.Bind("3UI", "FallbackFontTextMeshPro/回退 TMP 字体", string.Empty,
+            "TMP font AssetBundle path or Unity Resources path for missing glyphs. Empty disables it. Restart to apply.\n" +
+            "缺字时使用的 TMP 字体 AssetBundle 或 Unity Resources 路径。留空关闭，重启游戏后生效。");
         EnableTextTranslation = Config.Bind("4Text", "Enabled/启用", true,
             "Load JSONL exact and regex translations/加载 JSONL 精确与正则翻译");
         RegexTimeoutMilliseconds = Config.Bind("4Text", "RegexTimeoutMilliseconds/正则超时毫秒", 100,

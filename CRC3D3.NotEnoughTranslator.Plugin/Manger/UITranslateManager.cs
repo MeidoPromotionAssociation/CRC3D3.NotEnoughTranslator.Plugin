@@ -28,10 +28,16 @@ public static class UITranslateManager
     public static int EntryCount => _catalog.ExactCount;
 
     /// <summary>
-    /// 在 Unity 主线程初始化启用的 I2 与 UI 精灵资源。
-    /// Initialize enabled I2 and UI sprite resources on Unity's main thread.
+    /// 在 Unity 主线程初始化配置的 TMP 字体，以及启用的 I2 与 UI 精灵资源。
+    /// Initialize configured TMP fonts and enabled I2 and UI sprite resources on Unity's main thread.
     /// </summary>
-    public static void Init() => Reload();
+    public static void Init()
+    {
+        TmpFontReplacePatch.Init(NotEnoughTranslator.EnableTMPFontReplace.Value,
+            NotEnoughTranslator.OverrideFontTextMeshPro.Value,
+            NotEnoughTranslator.FallbackFontTextMeshPro.Value);
+        Reload();
+    }
 
     /// <summary>
     /// 安装 I2 与本地化就绪补丁，并从 UI/Text 异步加载词条。
@@ -175,12 +181,13 @@ public static class UITranslateManager
     }
 
     /// <summary>
-    /// 插件销毁时卸载 UI 模块，清空待刷新状态并移除本地化就绪补丁。
-    /// Unload the UI module on plugin destruction, clear pending refresh state, and remove the localization-readiness hook.
+    /// 插件销毁时卸载 UI 和 TMP 字体，清空待刷新状态并移除本地化就绪补丁。
+    /// Unload UI and TMP fonts on plugin destruction, clear pending refresh state, and remove the localization-readiness hook.
     /// </summary>
     internal static void Shutdown()
     {
         Unload();
+        TmpFontReplacePatch.Unload();
         _refreshPending = false;
         LocalizationReadyPatch.Uninstall();
     }

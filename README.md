@@ -16,6 +16,7 @@ To report a problem, set `LogLevel/日志等级` to `Debug` in the plugin config
 
 - Translates the game's I2 Localization terms directly and keeps the current game language in effect.
 - Replaces individual uGUI sprites by name, including sprites packed into a texture atlas.
+- Supports TextMesh Pro font replacement and fallback fonts for missing glyphs.
 
 **General text translation**
 
@@ -78,6 +79,20 @@ CRC3D3/  (game directory)
 | `Text/` | General text translations in JSONL files, either loose or in ZIP archives |
 | `Texture/` | PNG, JPG, or JPEG files named after whole textures |
 
+### Using a TextMesh Pro Font
+
+By default, NET uses `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` as the primary font for TextMesh Pro. NET skips this default if the file is absent. To use a different Unity AssetBundle containing a `TMP_FontAsset`, enter its path under `[3UI]`. Paths can be relative to the game directory or absolute.
+
+```ini
+EnableTMPFontReplace/启用 TMP 字体替换 = true
+OverrideFontTextMeshPro/替换 TMP 字体 = BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020
+FallbackFontTextMeshPro/回退 TMP 字体 =
+```
+
+Set `EnableTMPFontReplace/启用 TMP 字体替换` to `false` to turn off primary font replacement. `FallbackFontTextMeshPro/回退 TMP 字体` independently sets a font for missing glyphs. For compatible SDF materials, primary font replacement keeps the game's shader and material settings, including masks and outlines. Restart the game after changing these settings.
+
+NET uses the first `TMP_FontAsset` in the AssetBundle. You can also specify a font path in the game's Unity Resources. When using XUnity.AutoTranslator alongside NET, configure TMP fonts in one plugin.
+
 ### How NET Reads Translation Files
 
 NET reads the files in each resource folder before scanning its subfolders. It sorts subfolders by path and files within each folder by name, using ordinal order. If multiple entries use the same key and context, the last valid entry wins. For example, put a translation pack in `01-Base` and your overrides in `99-PersonalFixes` under the same resource folder.
@@ -125,6 +140,7 @@ NotEnoughTranslator，简称 NET，是面向 CRC3D3 的 BepInEx 5 翻译插件�
 
 - 直接翻译游戏通过 I2 Localization 查询的 UI 词条，保留游戏当前的语言设置。
 - 支持按名称替换单张 uGUI 精灵图，包括图集中的子图。
+- 支持替换 TextMesh Pro 字体，也可以只为缺失字形提供回退字体。
 
 **通用文本翻译**
 
@@ -186,6 +202,20 @@ CRC3D3/  （游戏目录）
 | `UI/Sprite/` | 按单张 UI 精灵名称命名的 PNG、JPG 或 JPEG |
 | `Text/` | 通用文本 JSONL，支持单独文件和 ZIP 压缩包 |
 | `Texture/` | 按整张纹理名称命名的 PNG、JPG 或 JPEG |
+
+### 使用 TextMesh Pro 字体
+
+NET 默认使用 `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` 替换游戏的 TextMesh Pro 主字体。未安装这个文件时会自动跳过。要使用其他包含 `TMP_FontAsset` 的 Unity AssetBundle，可以在 `[3UI]` 中填写相对游戏目录的路径或绝对路径。
+
+```ini
+EnableTMPFontReplace/启用 TMP 字体替换 = true
+OverrideFontTextMeshPro/替换 TMP 字体 = BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020
+FallbackFontTextMeshPro/回退 TMP 字体 =
+```
+
+将 `EnableTMPFontReplace/启用 TMP 字体替换` 设为 `false` 即可关闭主字体替换。`FallbackFontTextMeshPro/回退 TMP 字体` 可以独立配置，用于补齐缺失字形。主字体替换会为兼容的 SDF 材质保留游戏原有的着色器、遮罩和描边设置。修改后重启游戏生效。
+
+NET 使用 AssetBundle 中第一个 `TMP_FontAsset`，也支持填写游戏内的 Unity Resources 字体路径。与 XUnity.AutoTranslator 共用时，在其中一个插件里配置 TMP 字体即可。
 
 ### NET 如何读取翻译文件
 

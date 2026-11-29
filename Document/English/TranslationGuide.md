@@ -478,7 +478,8 @@ Place PNG / JPG / JPEG files in `Texture` or its subdirectories.
 ## 6. Module Switches and Reloading
 
 - `3UI/Enabled` controls I2 text, and `3UI/EnableUISpriteReplace` controls UI sprites. `4Text/Enabled` controls general text and `5Textures/Enabled` controls whole textures.
-- Changing a switch, regex timeout, or ZIP loading order triggers resource reloading on the main thread.
+- Changing these switches, the regex timeout, or the ZIP loading order triggers resource reloading on the main thread.
+- Under `[3UI]`, `EnableTMPFontReplace` controls TMP primary font replacement. Font settings take effect on the next game start. [Font setup](../../README.md#using-a-textmesh-pro-font)
 - Configure the `ReloadTranslateResource` shortcut to reload manually. It is unbound by default and triggers only once per key press.
 - File changes are not watched automatically. Trigger a reload after editing translation files.
 - The previous resource snapshot remains available during loading. File-reading failures retain it; successfully reading an empty directory clears old resources.
