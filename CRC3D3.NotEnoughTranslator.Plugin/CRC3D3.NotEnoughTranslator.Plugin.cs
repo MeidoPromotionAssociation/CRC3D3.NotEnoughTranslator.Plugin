@@ -98,6 +98,8 @@ public class NotEnoughTranslator : BaseUnityPlugin
     public static ConfigEntry<string> OverrideFontTextMeshPro;
     public static ConfigEntry<string> FallbackFontTextMeshPro;
     public static ConfigEntry<bool> EnableTextTranslation;
+    public static ConfigEntry<bool> EnableRandomNameTranslation;
+    public static ConfigEntry<bool> EnableCharacterNameTranslation;
     public static ConfigEntry<bool> EnableTextureReplacement;
     public static ConfigEntry<int> RegexTimeoutMilliseconds;
     public static ConfigEntry<bool> EnableXUATInterop;
@@ -147,6 +149,10 @@ public class NotEnoughTranslator : BaseUnityPlugin
             "缺字时使用的 TMP 字体 AssetBundle 或 Unity Resources 路径。留空关闭，重启游戏后生效。");
         EnableTextTranslation = Config.Bind("4Text", "Enabled/启用", true,
             "Load JSONL exact and regex translations/加载 JSONL 精确与正则翻译");
+        EnableRandomNameTranslation = Config.Bind("4Text", "EnableRandomNameTranslation/启用随机名字翻译", false,
+            "Translate generated names using context.name entries/使用 context.name 词条翻译游戏生成的随机名字");
+        EnableCharacterNameTranslation = Config.Bind("4Text", "EnableCharacterNameTranslation/启用角色名字翻译", false,
+            "Translate cast, NPC and scenario speaker names for display/翻译显示用的固定角色名、场景 NPC 名和剧情说话人名");
         RegexTimeoutMilliseconds = Config.Bind("4Text", "RegexTimeoutMilliseconds/正则超时毫秒", 100,
             new ConfigDescription("Disable a timed-out rule until reload/超时规则停用至下次重载",
                 new AcceptableValueRange<int>(1, 5000)));
@@ -174,6 +180,8 @@ public class NotEnoughTranslator : BaseUnityPlugin
         EnableUISpriteReplace.SettingChanged += OnResourceSettingsChanged;
         EnableSpriteDump.SettingChanged += OnResourceSettingsChanged;
         EnableTextTranslation.SettingChanged += OnResourceSettingsChanged;
+        EnableRandomNameTranslation.SettingChanged += OnResourceSettingsChanged;
+        EnableCharacterNameTranslation.SettingChanged += OnResourceSettingsChanged;
         EnableTextureReplacement.SettingChanged += OnResourceSettingsChanged;
         RegexTimeoutMilliseconds.SettingChanged += OnResourceSettingsChanged;
         EnableXUATInterop.SettingChanged += OnResourceSettingsChanged;
@@ -187,7 +195,7 @@ public class NotEnoughTranslator : BaseUnityPlugin
         Logger.LogInfo("Translation data is not included/本插件不附带翻译数据");
         LogManager.Log(LogLevel.Debug, $"[NET] Resource directory: {TranslationRootPath}");
         LogManager.Log(LogLevel.Debug,
-            $"[NET] Enabled modules: UI={EnableUITranslation.Value}, Text={EnableTextTranslation.Value}, " +
+            $"[NET] Enabled modules: UI={EnableUITranslation.Value}, Text={EnableTextTranslation.Value}, RandomName={EnableRandomNameTranslation.Value}, CharacterName={EnableCharacterNameTranslation.Value}, " +
             $"Texture={EnableTextureReplacement.Value}, Sprite={EnableUISpriteReplace.Value}, TMP={EnableTMPFontReplace.Value}, XUAT={EnableXUATInterop.Value}");
         LogManager.Log(LogLevel.Debug,
             $"[Dump] Enabled exports: I2={EnableTermDump.Value}, Text={EnableTextDump.Value}, Sprite={EnableSpriteDump.Value}, Texture={EnableTexturesDump.Value}");
@@ -233,6 +241,10 @@ public class NotEnoughTranslator : BaseUnityPlugin
             EnableSpriteDump.SettingChanged -= OnResourceSettingsChanged;
         if (EnableTextTranslation != null)
             EnableTextTranslation.SettingChanged -= OnResourceSettingsChanged;
+        if (EnableRandomNameTranslation != null)
+            EnableRandomNameTranslation.SettingChanged -= OnResourceSettingsChanged;
+        if (EnableCharacterNameTranslation != null)
+            EnableCharacterNameTranslation.SettingChanged -= OnResourceSettingsChanged;
         if (EnableTextureReplacement != null)
             EnableTextureReplacement.SettingChanged -= OnResourceSettingsChanged;
         if (RegexTimeoutMilliseconds != null)

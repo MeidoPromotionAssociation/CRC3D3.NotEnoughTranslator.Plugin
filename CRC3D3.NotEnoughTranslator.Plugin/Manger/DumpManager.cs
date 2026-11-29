@@ -101,6 +101,11 @@ public static class DumpManager
     /// </summary>
     internal static void DumpText(string original, TextContext context)
     {
+        var name = context.Name;
+        var kagContext = context.Kag;
+        if (name.Source == NameTextContext.Script)
+            context = new TextContext(name, new KagTextContext(kagContext.Filename, null, null, null, null, null));
+
         lock (SyncRoot)
         {
             if (!_initialized || !NotEnoughTranslator.EnableTextDump.Value ||
@@ -108,8 +113,15 @@ public static class DumpManager
                 !DumpedTexts.Add((context, original))) return;
 
             var record = new JObject { ["original"] = original, ["text"] = string.Empty };
-            var kagContext = context.Kag;
-            if (!kagContext.IsEmpty)
+            if (!name.IsEmpty)
+            {
+                var entry = new JObject { ["kind"] = name.Kind };
+                if (name.Source != NameTextContext.Random) entry["source"] = name.Source;
+                if (name.Id != null) entry["id"] = name.Id;
+                if (kagContext.Filename != null) entry["filename"] = kagContext.Filename;
+                record["context"] = new JObject { ["name"] = entry };
+            }
+            else if (!kagContext.IsEmpty)
             {
                 var kag = new JObject();
                 if (kagContext.Filename != null) kag["filename"] = kagContext.Filename;
@@ -128,7 +140,6 @@ public static class DumpManager
                 if (context.Ui.Component != null) ui["component"] = context.Ui.Component;
                 record["context"] = new JObject { ["ui"] = ui };
             }
-
             // 显式选择游戏内置 Newtonsoft.Json 支持的重载。
             // Select the overload supported by the game's bundled Newtonsoft.Json.
             TextDumpBuffer.Add(record.ToString(Formatting.None, Array.Empty<JsonConverter>()));

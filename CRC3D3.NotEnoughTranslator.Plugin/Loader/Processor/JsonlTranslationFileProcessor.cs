@@ -68,16 +68,18 @@ public sealed class JsonlTranslationFileProcessor : ITranslationFileProcessor
                 var context = record["context"] as JObject;
                 var kagToken = context?["kag"];
                 var uiToken = context?["ui"];
-                if (kagToken != null || uiToken != null)
+                var nameToken = context?["name"];
+                var contextCount = (kagToken == null ? 0 : 1) + (uiToken == null ? 0 : 1) + (nameToken == null ? 0 : 1);
+                if (contextCount != 0)
                 {
-                    if (kagToken != null && uiToken != null)
-                        throw new JsonException("Specify either 'context.kag' or 'context.ui' in an entry.");
+                    if (contextCount != 1)
+                        throw new JsonException("Specify only one of 'context.kag', 'context.ui', and 'context.name' per entry.");
                     if (regexToken?.Value<bool>() == true)
                         throw new JsonException("Context fields support exact translations only.");
 
-                    var conditions = kagToken != null
-                        ? new TextContext(ReadKagContext(kagToken))
-                        : new TextContext(ReadUiContext(uiToken));
+                    var conditions = kagToken != null ? new TextContext(ReadKagContext(kagToken)) :
+                        uiToken != null ? new TextContext(ReadUiContext(uiToken)) :
+                        ReadNameContext(nameToken);
                     if (string.IsNullOrWhiteSpace(text)) continue;
                     result.ContextualTextTranslations[(conditions, original)] = text;
                 }
@@ -139,6 +141,37 @@ public sealed class JsonlTranslationFileProcessor : ITranslationFileProcessor
             ReadContextString(ui, "ui", "path"), ReadContextString(ui, "ui", "component"));
         if (context.IsEmpty) throw new JsonException("'context.ui' requires at least one matching field.");
         return context;
+    }
+
+    /// <summary>
+    /// 读取人名来源及字段，校验该来源可用的角色标识和剧本名。
+    /// Read the name source and field, validating the identifier or filename supported by the source.
+    /// </summary>
+    private static TextContext ReadNameContext(JToken token)
+    {
+        if (token is not JObject name) throw new JsonException("'context.name' must be an object.");
+
+        var source = ReadContextString(name, "name", "source") ?? NameTextContext.Random;
+        var kind = ReadContextString(name, "name", "kind");
+        var id = ReadContextString(name, "name", "id");
+        var filename = ReadContextString(name, "name", "filename");
+        var valid = source switch
+        {
+            NameTextContext.Random => kind is NameTextContext.LastName or NameTextContext.FirstName or
+                NameTextContext.PlayerName or NameTextContext.Nickname,
+            NameTextContext.Cast => kind is NameTextContext.LastName or NameTextContext.FirstName or
+                NameTextContext.Nickname or NameTextContext.SnsName,
+            NameTextContext.Npc => kind is NameTextContext.LastName or NameTextContext.FirstName or NameTextContext.Nickname,
+            NameTextContext.Script => kind == NameTextContext.Speaker,
+            _ => false
+        };
+        if (!valid) throw new JsonException("Unsupported 'context.name.source' and 'kind' combination.");
+        if (id != null && source is not (NameTextContext.Cast or NameTextContext.Npc))
+            throw new JsonException("'context.name.id' requires source 'cast' or 'npc'.");
+        if (filename != null && source != NameTextContext.Script)
+            throw new JsonException("'context.name.filename' requires source 'script'.");
+        return new TextContext(new NameTextContext(source, kind, id),
+            new KagTextContext(filename, null, null, null, null, null));
     }
 
     /// <summary>

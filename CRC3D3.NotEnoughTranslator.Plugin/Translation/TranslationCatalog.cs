@@ -52,8 +52,10 @@ public sealed class TranslationCatalog
         _contextualTranslations = contextualTranslations.GroupBy(entry => entry.Key.Original, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
-                group => group.OrderByDescending(entry => entry.Key.Context.Kag.Priority)
+                group => group.OrderBy(entry => !entry.Key.Context.Name.IsEmpty)
+                    .ThenByDescending(entry => entry.Key.Context.Kag.Priority)
                     .ThenByDescending(entry => entry.Key.Context.Ui.Priority)
+                    .ThenByDescending(entry => entry.Key.Context.Name.Id != null)
                     .Select(entry => (entry.Key.Context, entry.Value)).ToArray(),
                 StringComparer.Ordinal);
     }
@@ -65,23 +67,26 @@ public sealed class TranslationCatalog
     internal bool HasUiContext(string sourceText) => _uiSources?.Contains(sourceText) == true;
 
     /// <summary>
-    /// 对同一原文按优先级检查语境条件，未命中时回退到通用词库。
-    /// Check the source text's contextual entries in priority order and fall back to the general catalog on a miss.
+    /// 按优先级检查语境条件，剧情和界面查询未命中时回退到通用词库。
+    /// Check contextual entries in priority order and let scenario and UI lookups fall back to the general catalog.
     /// </summary>
     internal bool TryGetTranslation(string sourceText, TextContext context, out string translation)
     {
-        if (_contextualTranslations == null || context.IsEmpty || string.IsNullOrEmpty(sourceText) ||
-            !_contextualTranslations.TryGetValue(sourceText, out var candidates))
-            return TryGetTranslation(sourceText, out translation);
-
-        foreach (var candidate in candidates)
+        if (_contextualTranslations != null && !context.IsEmpty && !string.IsNullOrEmpty(sourceText) &&
+            _contextualTranslations.TryGetValue(sourceText, out var candidates))
         {
-            if (!candidate.Context.Matches(context)) continue;
-            translation = candidate.Text;
-            return true;
+            foreach (var candidate in candidates)
+            {
+                if (!candidate.Context.Matches(context)) continue;
+                translation = candidate.Text;
+                return true;
+            }
         }
 
-        return TryGetTranslation(sourceText, out translation);
+        if (context.Name.IsEmpty || context.Name.Source == NameTextContext.Script)
+            return TryGetTranslation(sourceText, out translation);
+        translation = null;
+        return false;
     }
 
     /// <summary>

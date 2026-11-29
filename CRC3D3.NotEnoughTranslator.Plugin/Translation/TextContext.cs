@@ -10,7 +10,8 @@ internal readonly struct TextContext : IEquatable<TextContext>
 {
     public KagTextContext Kag { get; }
     public UiTextContext Ui { get; }
-    public bool IsEmpty => Kag.IsEmpty && Ui.IsEmpty;
+    public NameTextContext Name { get; }
+    public bool IsEmpty => Kag.IsEmpty && Ui.IsEmpty && Name.IsEmpty;
 
     /// <summary>
     /// 使用剧情语境创建查询或词条条件。
@@ -20,6 +21,7 @@ internal readonly struct TextContext : IEquatable<TextContext>
     {
         Kag = kag;
         Ui = default;
+        Name = default;
     }
 
     /// <summary>
@@ -30,6 +32,26 @@ internal readonly struct TextContext : IEquatable<TextContext>
     {
         Kag = default;
         Ui = ui;
+        Name = default;
+    }
+
+    /// <summary>
+    /// 使用随机名字的类别创建查询或词条条件。
+    /// Create a lookup or entry condition for a random-name kind.
+    /// </summary>
+    public TextContext(string nameKind) : this(new NameTextContext(NameTextContext.Random, nameKind))
+    {
+    }
+
+    /// <summary>
+    /// 保存人名语境，剧情说话人还可带有 KAG 位置。
+    /// Store name context with an optional KAG location for a scenario speaker.
+    /// </summary>
+    public TextContext(NameTextContext name, KagTextContext kag = default)
+    {
+        Kag = kag;
+        Ui = default;
+        Name = name;
     }
 
     /// <summary>
@@ -37,6 +59,7 @@ internal readonly struct TextContext : IEquatable<TextContext>
     /// Match the entry's conditions within the same kind of context.
     /// </summary>
     public bool Matches(TextContext actual) =>
+        !Name.IsEmpty ? Name.Matches(actual.Name) && (Kag.IsEmpty || Kag.Matches(actual.Kag)) :
         !Kag.IsEmpty ? !actual.Kag.IsEmpty && Kag.Matches(actual.Kag) :
         !Ui.IsEmpty && !actual.Ui.IsEmpty && Ui.Matches(actual.Ui);
 
@@ -44,7 +67,7 @@ internal readonly struct TextContext : IEquatable<TextContext>
     /// 比较完整语境，供覆盖和导出去重使用。
     /// Compare complete contexts for replacement and dump deduplication.
     /// </summary>
-    public bool Equals(TextContext other) => Kag.Equals(other.Kag) && Ui.Equals(other.Ui);
+    public bool Equals(TextContext other) => Name.Equals(other.Name) && Kag.Equals(other.Kag) && Ui.Equals(other.Ui);
 
     /// <summary>
     /// 检查另一个对象是否表示相同的语境。
@@ -56,5 +79,5 @@ internal readonly struct TextContext : IEquatable<TextContext>
     /// 计算与完整语境相等规则一致的散列值。
     /// Compute a hash code consistent with context equality.
     /// </summary>
-    public override int GetHashCode() => (Kag, Ui).GetHashCode();
+    public override int GetHashCode() => Name.IsEmpty ? (Kag, Ui).GetHashCode() : (Name, Kag).GetHashCode();
 }

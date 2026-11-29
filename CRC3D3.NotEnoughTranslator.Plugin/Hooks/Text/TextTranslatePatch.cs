@@ -30,6 +30,9 @@ internal static class TextTranslatePatch
     private static readonly Type[] TagStringParameterTypes = { typeof(string), typeof(string).MakeByRefType() };
 
     [ThreadStatic] private static ScriptScope _scriptScope;
+    [ThreadStatic] private static bool _localizingSpeaker;
+
+    internal static bool IsScriptDisplay => _scriptScope.Tag != ScriptTag.None;
 
     private struct ScriptScope
     {
@@ -210,6 +213,24 @@ internal static class TextTranslatePatch
     }
 
     /// <summary>
+    /// 标记消息构造器中负责显示说话人名的本地化调用。
+    /// Mark the localization call that produces the message constructor's display speaker name.
+    /// </summary>
+    internal static LocalizeString LocalizeSpeaker(string source)
+    {
+        var previous = _localizingSpeaker;
+        _localizingSpeaker = true;
+        try
+        {
+            return AdvUtility.GetLocalizationStringFromScriptText(source);
+        }
+        finally
+        {
+            _localizingSpeaker = previous;
+        }
+    }
+
+    /// <summary>
     /// NET 命中时登记展开角色名并拆分语言段后的译文，以及对白界面去除首尾空白后的版本。
     /// On a NET hit, record the translations after name expansion and language parsing, including the trimmed versions shown in dialogue.
     /// </summary>
@@ -254,7 +275,7 @@ internal static class TextTranslatePatch
         try
         {
             var found = scriptSource
-                ? TextTranslateManager.TryGetOriginalTranslation(text, out var translated, new TextContext(_scriptScope.Kag))
+                ? TextTranslateManager.TryGetOriginalTranslation(text, out var translated, ReadLookupContext(text))
                 : TextTranslateManager.TryGetTranslation(text, out translated);
             if (found && !string.IsNullOrWhiteSpace(translated))
             {
@@ -269,6 +290,22 @@ internal static class TextTranslatePatch
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 为剧本里写出的说话人名附加名字语境，角色占位符在展开时查询角色名。
+    /// Add name context for literal scenario speakers and resolve character placeholders when they expand.
+    /// </summary>
+    private static TextContext ReadLookupContext(string text)
+    {
+        if (_localizingSpeaker && text.IndexOf("[SF]", StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            AdvUtility.TryGetCharaNameTagSlot(text, out _, out _, out var hasNameTag);
+            if (!hasNameTag)
+                return new TextContext(new NameTextContext(NameTextContext.Script, NameTextContext.Speaker), _scriptScope.Kag);
+        }
+
+        return new TextContext(_scriptScope.Kag);
     }
 
     /// <summary>

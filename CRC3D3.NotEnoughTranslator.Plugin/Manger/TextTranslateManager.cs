@@ -44,6 +44,8 @@ public static class TextTranslateManager
         }
 
         UiTextDisplayPatch.Install();
+        RandomNameTranslatePatch.Reload();
+        CharacterNameTranslatePatch.Reload();
         SetDisplayHooksInstalled(_displayHarmony != null || UiTextDisplayPatch.IsInstalled);
         LogManager.Log(LogLevel.Debug, $"[Text] Display hooks: script={_displayHarmony != null}, TMP={UiTextDisplayPatch.IsTmpInstalled}");
         _module = new ResourceModule<TranslationLoadResult>("Text", token =>
@@ -81,7 +83,7 @@ public static class TextTranslateManager
     /// </summary>
     /// <param name="sourceText">待翻译的已知原文 / The known source text to translate.</param>
     /// <param name="translation">命中时返回的译文 / The translation returned on a match.</param>
-    /// <param name="context">可选的剧情或界面语境 / The optional scenario or UI context.</param>
+    /// <param name="context">可选的剧情、界面或名字语境 / The optional scenario, UI, or name context.</param>
     /// <returns>词库命中时为 true / True if the catalog matches.</returns>
     internal static bool TryGetOriginalTranslation(string sourceText, out string translation,
         TextContext context = default)
@@ -97,15 +99,17 @@ public static class TextTranslateManager
     }
 
     /// <summary>
-    /// 记录通用文本查询、匹配结果及可用的剧本或界面语境。
-    /// Log a general-text lookup, its result, and any available scenario or UI context.
+    /// 记录通用文本查询、匹配结果及可用语境。
+    /// Log a general-text lookup, its result, and any available context.
     /// </summary>
     private static void LogLookup(string sourceText, string translation, bool found, TextContext context)
     {
         var kag = context.Kag;
         var ui = context.Ui;
         var location = "";
-        if (!kag.IsEmpty)
+        if (!context.Name.IsEmpty)
+            location = $" (name source={context.Name.Source}, kind={context.Name.Kind}, id={context.Name.Id}, file={kag.Filename})";
+        else if (!kag.IsEmpty)
             location = $" (KAG file={kag.Filename}, label={kag.Label}, line={kag.Line}, speaker={kag.Speaker}, " +
                        $"voice={kag.Voice}, target={kag.Target})";
         else if (!ui.IsEmpty)
@@ -176,7 +180,12 @@ public static class TextTranslateManager
     {
         if (!NotEnoughTranslator.EnableTextTranslation.Value) Unload();
         else if (_module == null) Init();
-        else _module.Reload();
+        else
+        {
+            RandomNameTranslatePatch.Reload();
+            CharacterNameTranslatePatch.Reload();
+            _module.Reload();
+        }
     }
 
     /// <summary>
@@ -185,6 +194,8 @@ public static class TextTranslateManager
     /// </summary>
     public static void Unload()
     {
+        RandomNameTranslatePatch.Uninstall();
+        CharacterNameTranslatePatch.Uninstall();
         UiTextDisplayPatch.Uninstall();
         _displayHarmony?.UnpatchSelf();
         _displayHarmony = null;
