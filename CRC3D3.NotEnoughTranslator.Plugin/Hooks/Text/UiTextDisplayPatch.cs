@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
+using BepInEx.Logging;
 using AdvSystem;
 using CRC.UI;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
@@ -209,13 +210,18 @@ internal static class UiTextDisplayPatch
     private static bool TryPatch(MethodBase target, string prefix = null, string postfix = null,
         string finalizer = null)
     {
-        if (target == null) return false;
+        if (target == null)
+        {
+            LogManager.Log(LogLevel.Debug, $"[Text/UI] Hook target unavailable: {prefix ?? postfix ?? finalizer}");
+            return false;
+        }
         try
         {
             _harmony.Patch(target,
                 prefix == null ? null : new HarmonyMethod(typeof(UiTextDisplayPatch), prefix) { priority = Priority.First },
                 postfix == null ? null : new HarmonyMethod(typeof(UiTextDisplayPatch), postfix) { priority = Priority.First },
                 finalizer: finalizer == null ? null : new HarmonyMethod(typeof(UiTextDisplayPatch), finalizer));
+            LogManager.Log(LogLevel.Debug, $"[Text/UI] Patched: {target.DeclaringType?.FullName}.{target}");
             return true;
         }
         catch (Exception exception)
@@ -328,7 +334,9 @@ internal static class UiTextDisplayPatch
             }
             if (IsInputLabel(component)) return source;
 
-            var context = TextTranslateManager.NeedsUiContext(source) ? ReadContext(component) : default;
+            var context = TextTranslateManager.NeedsUiContext(source) || (LogManager.IsEnabled(LogLevel.Debug) && component != null)
+                ? ReadContext(component)
+                : default;
             if (TextTranslateManager.TryGetOriginalTranslation(source, out var translation, context) &&
                 !string.IsNullOrWhiteSpace(translation))
             {

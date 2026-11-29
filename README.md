@@ -8,7 +8,7 @@
 
 NotEnoughTranslator (NET) is a BepInEx 5 translation plugin for CRC3D3.
 
-To report a problem, set `LogLevel/日志等级` to `Debug` in the plugin configuration, restart the game, reproduce the issue, and attach `BepInEx/LogOutput.log` to your report. [GitHub Issues](https://github.com/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/issues)
+To report a problem, set `LogLevel/日志等级` to `Debug` in the plugin configuration and add `Debug` to `LogLevels` under `[Logging.Disk]` in `BepInEx/config/BepInEx.cfg`. Restart the game, reproduce the issue, and attach `BepInEx/LogOutput.log` to your report. [GitHub Issues](https://github.com/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/issues)
 
 ### Highlights of NET
 
@@ -132,7 +132,7 @@ Keep `EnableUISpriteReplace` enabled under `[3UI]` when dumping sprites. [Dump o
 
 NotEnoughTranslator，简称 NET，是面向 CRC3D3 的 BepInEx 5 翻译插件。
 
-反馈问题前，请在插件配置中将 `LogLevel/日志等级` 设为 `Debug`，重启游戏并复现问题，提交时附上 `BepInEx/LogOutput.log`。
+反馈问题前，请在插件配置中将 `LogLevel/日志等级` 设为 `Debug`，并在 `BepInEx/config/BepInEx.cfg` 的 `[Logging.Disk]` 下把 `Debug` 加到 `LogLevels` 列表。重启游戏并复现问题，提交时附上 `BepInEx/LogOutput.log`。
 
 欢迎加入 Custom Maid Server! Discord 频道： [https://discord.gg/custommaid](https://discord.gg/custommaid)
 

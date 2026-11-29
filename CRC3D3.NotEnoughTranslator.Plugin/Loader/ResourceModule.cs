@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 
 namespace CRC3D3.NotEnoughTranslator.Plugin.Loader;
@@ -39,6 +40,7 @@ internal sealed class ResourceModule<T> : IDisposable
         if (_disposed) return;
         CancelPending();
         _cancellation = new CancellationTokenSource();
+        LogManager.Log(LogLevel.Debug, $"[{_name}] Loading resources");
         _ = LoadAsync(_cancellation);
     }
 
@@ -53,13 +55,18 @@ internal sealed class ResourceModule<T> : IDisposable
         try
         {
             var result = await _load(cancellation.Token);
-            if (_disposed || _cancellation != cancellation || cancellation.IsCancellationRequested) return;
+            if (_disposed || _cancellation != cancellation || cancellation.IsCancellationRequested)
+            {
+                LogManager.Log(LogLevel.Debug, $"[{_name}] Discarded stale load result");
+                return;
+            }
             _apply(result);
             IsLoaded = true;
+            LogManager.Log(LogLevel.Debug, $"[{_name}] Applied loaded resources");
         }
         catch (OperationCanceledException)
         {
-            LogManager.Debug($"[{_name}] Loading cancelled/加载已取消");
+            LogManager.Log(LogLevel.Debug, $"[{_name}] Loading cancelled");
         }
         catch (Exception exception)
         {

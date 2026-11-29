@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using HarmonyLib;
 
@@ -49,6 +50,7 @@ public static class XUATInterop
             }
             AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
             _listening = true;
+            LogManager.Log(LogLevel.Debug, "[XUAT] Watching for plugin assembly");
         }
 
         if (!IsInstalled) TryInstall();
@@ -155,7 +157,10 @@ public static class XUATInterop
             harmony = new Harmony(HarmonyId);
             var prefix = new HarmonyMethod(typeof(XUATInterop), nameof(IsTranslatablePrefix));
             foreach (var target in targets)
+            {
                 harmony.Patch(target, prefix: prefix);
+                LogManager.Log(LogLevel.Debug, $"[XUAT] Patched: {target.DeclaringType?.FullName}.{target}");
+            }
 
             PatchedMethodCount = targets.Count;
             Interlocked.Exchange(ref _decisionWarningLogged, 0);
@@ -195,6 +200,7 @@ public static class XUATInterop
                 !UITranslateManager.IsNetTranslatedText(__0)) return true;
 
             __result = false;
+            LogManager.Log(LogLevel.Debug, $"[XUAT] Suppressed retranslation: {__0}");
             return false;
         }
         catch (Exception exception)

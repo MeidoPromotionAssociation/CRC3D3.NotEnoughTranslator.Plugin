@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Hooks.UI;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Translation;
@@ -45,6 +46,7 @@ internal static class TextureReplacePatch
             prefix: new HarmonyMethod(typeof(TextureReplacePatch), nameof(ImageSpritePrefix)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(MaskableGraphic), "OnEnable"),
             prefix: new HarmonyMethod(typeof(TextureReplacePatch), nameof(GraphicOnEnablePrefix)));
+        LogManager.Log(LogLevel.Debug, "[Texture] Installed AssetBundle and uGUI hooks");
         return harmony;
     }
 
@@ -129,11 +131,15 @@ internal static class TextureReplacePatch
         if (texture == null) return;
         var wholeTexture = IsWholeTexture(sprite, texture);
 
-        var key = FindReplacementKey(nameHint, sprite.name, texture.name);
+        var spriteName = sprite.name;
+        var textureName = texture.name;
+        var key = FindReplacementKey(nameHint, spriteName, textureName);
         if (key == null)
         {
+            if (reportSkip)
+                LogManager.Log(LogLevel.Debug, $"[Texture] No replacement: asset={nameHint}, sprite={spriteName}, texture={textureName}");
             if (wholeTexture && NotEnoughTranslator.EnableTexturesDump.Value)
-                DumpOriginal(texture, nameHint, sprite.name, texture.name);
+                DumpOriginal(texture, nameHint, spriteName, textureName);
             return;
         }
 
@@ -165,6 +171,7 @@ internal static class TextureReplacePatch
         }
 
         lock (SyncRoot) AppliedTextures.Add(instanceId);
+        LogManager.Log(LogLevel.Debug, $"[Texture] Replaced: {key} (sprite={spriteName}, texture={textureName}, {width}x{height} => {texture2D.width}x{texture2D.height})");
         if (texture2D.width != width || texture2D.height != height)
             Report(key, $"size changed {width}x{height} -> {texture2D.width}x{texture2D.height}; sprites may look off/尺寸变化，显示可能错位");
     }

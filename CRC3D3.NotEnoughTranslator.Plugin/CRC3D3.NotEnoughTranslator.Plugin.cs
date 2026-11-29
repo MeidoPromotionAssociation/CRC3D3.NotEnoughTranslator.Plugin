@@ -185,6 +185,12 @@ public class NotEnoughTranslator : BaseUnityPlugin
 
         Logger.LogInfo($"{PluginName} {PluginVersion} is loading/正在载入");
         Logger.LogInfo("Translation data is not included/本插件不附带翻译数据");
+        LogManager.Log(LogLevel.Debug, $"[NET] Resource directory: {TranslationRootPath}");
+        LogManager.Log(LogLevel.Debug,
+            $"[NET] Enabled modules: UI={EnableUITranslation.Value}, Text={EnableTextTranslation.Value}, " +
+            $"Texture={EnableTextureReplacement.Value}, Sprite={EnableUISpriteReplace.Value}, TMP={EnableTMPFontReplace.Value}, XUAT={EnableXUATInterop.Value}");
+        LogManager.Log(LogLevel.Debug,
+            $"[Dump] Enabled exports: I2={EnableTermDump.Value}, Text={EnableTextDump.Value}, Sprite={EnableSpriteDump.Value}, Texture={EnableTexturesDump.Value}");
         DumpManager.Init();
         UITranslateManager.Init();
         TextTranslateManager.Init();
@@ -258,6 +264,7 @@ public class NotEnoughTranslator : BaseUnityPlugin
     /// <param name="eventArgs">配置变更事件参数 / Configuration-change event arguments.</param>
     private void OnDumpSettingsChanged(object sender, EventArgs eventArgs)
     {
+        LogManager.Log(LogLevel.Debug, $"[Dump] Setting changed: {(sender as ConfigEntryBase)?.Definition.Key}");
         DumpManager.Flush();
     }
 
@@ -269,6 +276,7 @@ public class NotEnoughTranslator : BaseUnityPlugin
     /// <param name="eventArgs">配置变更事件参数 / Configuration-change event arguments.</param>
     private void OnResourceSettingsChanged(object sender, EventArgs eventArgs)
     {
+        LogManager.Log(LogLevel.Debug, $"[NET] Resource setting changed: {(sender as ConfigEntryBase)?.Definition.Key}");
         RequestReload();
     }
 
@@ -283,6 +291,7 @@ public class NotEnoughTranslator : BaseUnityPlugin
         {
             Interlocked.Exchange(ref _reloadRequested, 0);
             if (_destroyed) return;
+            LogManager.Log(LogLevel.Debug, "[NET] Reloading translation resources");
             DumpManager.Flush();
             XUATInterop.Reload();
             UITranslateManager.Reload();

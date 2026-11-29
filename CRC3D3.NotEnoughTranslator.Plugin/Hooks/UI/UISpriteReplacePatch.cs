@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Hooks.Texture;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Translation;
@@ -46,6 +47,7 @@ internal static class UISpriteReplacePatch
     internal static void ApplyCatalog(TextureReplacementCatalog catalog)
     {
         var dumpEnabled = NotEnoughTranslator.EnableSpriteDump.Value;
+        LogManager.Log(LogLevel.Debug, $"[UI/Sprite] Applying catalog: replacements={catalog.Count}, dump={dumpEnabled}");
         if (catalog.Count == 0 && !dumpEnabled)
         {
             Unload();
@@ -97,6 +99,7 @@ internal static class UISpriteReplacePatch
             harmony.Patch(AccessTools.DeclaredMethod(typeof(Image), "OnEnable"),
                 postfix: new HarmonyMethod(typeof(UISpriteReplacePatch), nameof(RefreshImage)));
             _harmony = harmony;
+            LogManager.Log(LogLevel.Debug, "[UI/Sprite] Installed uGUI Image hooks");
             return true;
         }
         catch (Exception exception)
@@ -148,6 +151,7 @@ internal static class UISpriteReplacePatch
         try
         {
             if (_catalog.TryGetBytes(name, out var bytes)) return Build(original, bytes);
+            LogManager.Log(LogLevel.Debug, $"[UI/Sprite] No readable replacement: {name}");
         }
         catch (Exception exception)
         {
@@ -194,6 +198,7 @@ internal static class UISpriteReplacePatch
 
             Originals.Add(replacement, (original, texture));
             Replacements.Add(original, replacement);
+            LogManager.Log(LogLevel.Debug, $"[UI/Sprite] Replaced: {original.name} (packed={original.packed}, {rect.width}x{rect.height} => {texture.width}x{texture.height})");
             return replacement;
         }
         catch

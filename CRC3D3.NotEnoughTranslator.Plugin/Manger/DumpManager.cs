@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using BepInEx.Configuration;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Translation;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 using Newtonsoft.Json;
@@ -60,6 +61,7 @@ public static class DumpManager
             }
 
             _initialized = true;
+            LogManager.Log(LogLevel.Debug, $"[Dump] Session initialized: {NotEnoughTranslator.DumpPath}");
         }
     }
 
@@ -77,6 +79,7 @@ public static class DumpManager
                 string.IsNullOrWhiteSpace(term) || term == "-" || !DumpedTerms.Add(term)) return;
 
             TermDumpBuffer.Add(EscapeCsvField(term) + "," + EscapeCsvField(original) + ",\"\"");
+            LogManager.Log(LogLevel.Debug, $"[Dump] Buffered I2 term: {term}");
             if (TermDumpBuffer.Count >= NotEnoughTranslator.TermDumpThreshold.Value)
                 FlushBuffer(TermDumpBuffer, _termDumpFilePath, "Term,Original,Translation");
         }
@@ -129,6 +132,7 @@ public static class DumpManager
             // 显式选择游戏内置 Newtonsoft.Json 支持的重载。
             // Select the overload supported by the game's bundled Newtonsoft.Json.
             TextDumpBuffer.Add(record.ToString(Formatting.None, Array.Empty<JsonConverter>()));
+            LogManager.Log(LogLevel.Debug, $"[Dump] Buffered text: {original}");
             if (TextDumpBuffer.Count >= NotEnoughTranslator.TextDumpThreshold.Value)
                 FlushBuffer(TextDumpBuffer, _textDumpFilePath, null);
         }
@@ -178,6 +182,7 @@ public static class DumpManager
                 {
                     File.WriteAllBytes(temporaryPath, pngData);
                     File.Move(temporaryPath, filePath);
+                    LogManager.Log(LogLevel.Debug, $"[Dump] Exported PNG: {filePath} ({pngData.Length} bytes)");
                     return true;
                 }
                 finally
@@ -254,6 +259,8 @@ public static class DumpManager
                     throw;
                 }
             }
+            LogManager.Log(LogLevel.Debug,
+                $"[Dump] Wrote {buffer.Count} records: {filePath}");
             buffer.Clear();
             return true;
         }

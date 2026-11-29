@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 using HarmonyLib;
@@ -36,6 +37,7 @@ internal static class LocalizationReadyPatch
             harmony.Patch(target, postfix: new HarmonyMethod(typeof(UITranslateManager),
                 nameof(UITranslateManager.RefreshIfReady)));
             _harmony = harmony;
+            LogManager.Log(LogLevel.Debug, "[UI/I2] Installed setup callback");
         }
         catch (Exception exception)
         {

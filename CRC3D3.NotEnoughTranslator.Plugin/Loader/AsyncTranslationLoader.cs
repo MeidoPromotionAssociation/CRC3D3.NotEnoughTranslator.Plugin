@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 
 namespace CRC3D3.NotEnoughTranslator.Plugin.Loader;
@@ -121,17 +122,19 @@ public sealed class AsyncTranslationLoader : IAsyncTranslationLoader, IDisposabl
         Directory.CreateDirectory(_translationPath);
         var files = FileTool.GetAllTranslationFiles(_translationPath, _extensions);
         var failedFiles = 0;
+        LogManager.Log(LogLevel.Debug, $"[{_loaderName}] Resource files: {files.Count} ({_translationPath})");
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (Path.GetExtension(file).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                    result.TotalEntries += ProcessZip(file, result, cancellationToken);
-                else
-                    result.TotalEntries += _processors[Path.GetExtension(file)]
-                        .ProcessFile(file, result, cancellationToken);
+                var extension = Path.GetExtension(file);
+                var loaded = extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
+                    ? ProcessZip(file, result, cancellationToken)
+                    : _processors[extension].ProcessFile(file, result, cancellationToken);
+                result.TotalEntries += loaded;
+                LogManager.Log(LogLevel.Debug, $"[{_loaderName}] Loaded file: {file} (entries={loaded})");
             }
             catch (OperationCanceledException)
             {
@@ -178,14 +181,18 @@ public sealed class AsyncTranslationLoader : IAsyncTranslationLoader, IDisposabl
 
         if (_orderZipEntries)
             entries.Sort((left, right) => StringComparer.Ordinal.Compare(left.FullName, right.FullName));
+        LogManager.Log(LogLevel.Debug, $"[{_loaderName}] ZIP: {path} (files={entries.Count}, sort by filename={_orderZipEntries})");
 
         var loaded = 0;
         foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var stream = entry.Open();
-            loaded += _processors[Path.GetExtension(entry.FullName)].ProcessStream(stream, result,
-                $"{path}!/{entry.FullName}", cancellationToken);
+            var location = $"{path}!/{entry.FullName}";
+            var entryCount = _processors[Path.GetExtension(entry.FullName)].ProcessStream(stream, result,
+                location, cancellationToken);
+            loaded += entryCount;
+            LogManager.Log(LogLevel.Debug, $"[{_loaderName}] Loaded ZIP entry: {location} (entries={entryCount})");
         }
 
         return loaded;

@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Hooks.UI;
 using CRC3D3.NotEnoughTranslator.Plugin.Loader;
 using CRC3D3.NotEnoughTranslator.Plugin.Loader.Processor;
@@ -49,6 +50,7 @@ public static class UITranslateManager
         try
         {
             _textHarmony = Harmony.CreateAndPatchAll(typeof(UITextTranslatePatch), UITextTranslatePatch.HarmonyId);
+            LogManager.Log(LogLevel.Debug, "[UI/I2] Installed translation query hook");
         }
         catch (Exception exception)
         {
@@ -204,6 +206,8 @@ public static class UITranslateManager
         UITextTranslatePatch.ClearWarnings();
         _refreshPending = true;
         LogManager.Info($"[UI] Loaded/已加载 {EntryCount} terms, {result.SkippedLines} skipped, {result.ElapsedMilliseconds} ms");
+        if (!LocalizeManager.isSetupCompleted)
+            LogManager.Log(LogLevel.Debug, "[UI/I2] Waiting for game localization setup");
         RefreshIfReady();
     }
 
@@ -218,6 +222,7 @@ public static class UITranslateManager
         try
         {
             LocalizationManager.LocalizeAll(true);
+            LogManager.Log(LogLevel.Debug, "[UI/I2] Refreshed localized objects");
         }
         catch (Exception exception)
         {

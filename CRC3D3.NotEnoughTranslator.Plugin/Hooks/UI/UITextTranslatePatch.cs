@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 using HarmonyLib;
@@ -103,12 +104,18 @@ internal static class UITextTranslatePatch
         ref string Translation, bool FixForRTL, int maxLineLengthForRTL, bool ignoreRTLnumbers,
         bool applyParameters, GameObject localParametersRoot, string overrideLanguage, ref bool __result)
     {
-        if (overrideLanguage != null || _explicitLanguageDepth != 0) return;
+        if (overrideLanguage != null || _explicitLanguageDepth != 0)
+        {
+            LogManager.Log(LogLevel.Debug, $"[UI/I2] Skipped explicit language lookup: {Term} (language={overrideLanguage})");
+            return;
+        }
 
         try
         {
             if (!UITranslateManager.TryGetTranslation(Term, out var translated))
             {
+                if (!string.IsNullOrWhiteSpace(Term) && Term != "-")
+                    LogManager.Log(LogLevel.Debug, $"[UI/I2] Miss: {Term} => {Translation}");
                 if (NotEnoughTranslator.EnableTermDump.Value &&
                     !string.IsNullOrWhiteSpace(Term) && Term != "-")
                 {
@@ -119,7 +126,11 @@ internal static class UITextTranslatePatch
                 return;
             }
             var termData = LocalizationManager.GetTermData(Term);
-            if (termData != null && termData.TermType != eTermType.Text) return;
+            if (termData != null && termData.TermType != eTermType.Text)
+            {
+                LogManager.Log(LogLevel.Debug, $"[UI/I2] Skipped non-text term: {Term} ({termData.TermType})");
+                return;
+            }
 
             if (applyParameters)
                 LocalizationManager.ApplyLocalizationParams(ref translated, localParametersRoot);
@@ -127,9 +138,14 @@ internal static class UITextTranslatePatch
                 translated = LocalizationManager.ApplyRTLfix(translated, maxLineLengthForRTL, ignoreRTLnumbers);
             if (advancedFormat != null)
                 translated = advancedFormat.Format(translated);
-            if (string.IsNullOrWhiteSpace(translated)) return;
+            if (string.IsNullOrWhiteSpace(translated))
+            {
+                LogManager.Log(LogLevel.Debug, $"[UI/I2] Formatted translation is blank: {Term}");
+                return;
+            }
 
             UITranslateManager.MarkTranslated(translated);
+            LogManager.Log(LogLevel.Debug, $"[UI/I2] Hit: {Term} | {Translation} => {translated}");
             Translation = translated;
             __result = true;
         }

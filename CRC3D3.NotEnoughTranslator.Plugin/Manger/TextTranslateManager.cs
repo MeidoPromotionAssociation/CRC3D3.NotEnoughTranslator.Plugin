@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Hooks.Text;
 using CRC3D3.NotEnoughTranslator.Plugin.Loader;
 using CRC3D3.NotEnoughTranslator.Plugin.Loader.Processor;
@@ -44,6 +45,7 @@ public static class TextTranslateManager
 
         UiTextDisplayPatch.Install();
         SetDisplayHooksInstalled(_displayHarmony != null || UiTextDisplayPatch.IsInstalled);
+        LogManager.Log(LogLevel.Debug, $"[Text] Display hooks: script={_displayHarmony != null}, TMP={UiTextDisplayPatch.IsTmpInstalled}");
         _module = new ResourceModule<TranslationLoadResult>("Text", token =>
             AsyncTranslationLoader.LoadOnceAsync("Text", NotEnoughTranslator.TranslationTextPath,
                 NotEnoughTranslator.AllowFilesInZipLoadInOrder.Value, token,
@@ -63,7 +65,11 @@ public static class TextTranslateManager
     {
         translation = null;
         if (XUATInterop.IsInstalled &&
-            (IsNetTranslatedText(sourceText) || UITranslateManager.IsNetTranslatedText(sourceText))) return false;
+            (IsNetTranslatedText(sourceText) || UITranslateManager.IsNetTranslatedText(sourceText)))
+        {
+            LogManager.Log(LogLevel.Debug, $"[Text] Already translated: {sourceText}");
+            return false;
+        }
         if (!TryGetOriginalTranslation(sourceText, out translation)) return false;
         MarkTranslated(translation);
         return true;
@@ -81,10 +87,32 @@ public static class TextTranslateManager
         TextContext context = default)
     {
         var catalog = _catalog;
-        if (catalog.TryGetTranslation(sourceText, context, out translation)) return true;
+        var found = catalog.TryGetTranslation(sourceText, context, out translation);
+        if (LogManager.IsEnabled(LogLevel.Debug) && catalog != TranslationCatalog.Empty && !string.IsNullOrWhiteSpace(sourceText))
+            LogLookup(sourceText, translation, found, context);
+        if (found) return true;
         if (catalog != TranslationCatalog.Empty && NotEnoughTranslator.EnableTextDump.Value)
             DumpManager.DumpText(sourceText, context);
         return false;
+    }
+
+    /// <summary>
+    /// 记录通用文本查询、匹配结果及可用的剧本或界面语境。
+    /// Log a general-text lookup, its result, and any available scenario or UI context.
+    /// </summary>
+    private static void LogLookup(string sourceText, string translation, bool found, TextContext context)
+    {
+        var kag = context.Kag;
+        var ui = context.Ui;
+        var location = "";
+        if (!kag.IsEmpty)
+            location = $" (KAG file={kag.Filename}, label={kag.Label}, line={kag.Line}, speaker={kag.Speaker}, " +
+                       $"voice={kag.Voice}, target={kag.Target})";
+        else if (!ui.IsEmpty)
+            location = $" (UI scene={ui.Scene}, path={ui.Path}, component={ui.Component})";
+
+        if (found) LogManager.Log(LogLevel.Debug, $"[Text] Hit{location}: {sourceText} => {translation}");
+        else LogManager.Log(LogLevel.Debug, $"[Text] Miss{location}: {sourceText}");
     }
 
     /// <summary>

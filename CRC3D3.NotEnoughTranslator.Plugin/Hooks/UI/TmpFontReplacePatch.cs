@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using BepInEx;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 using HarmonyLib;
 using TMPro;
@@ -45,6 +46,8 @@ internal static class TmpFontReplacePatch
     {
         overrideSource = enableOverride ? (overrideSource?.Trim() ?? string.Empty) : string.Empty;
         fallbackSource = fallbackSource?.Trim() ?? string.Empty;
+        LogManager.Log(LogLevel.Debug,
+            $"[UI/TMP] Font settings: override enabled={enableOverride}, override='{overrideSource}', fallback='{fallbackSource}'");
         var replacement = LoadFont(overrideSource, "OverrideFontTextMeshPro", overrideSource == DefaultOverrideFontPath);
         var fallback = fallbackSource == overrideSource
             ? replacement
@@ -76,15 +79,21 @@ internal static class TmpFontReplacePatch
             TMP_FontAsset font;
             if (File.Exists(path))
             {
+                LogManager.Log(LogLevel.Debug, $"[UI/TMP] Loading AssetBundle: {setting} => {path}");
                 bundle = AssetBundle.LoadFromFile(path);
                 if (bundle == null) throw new InvalidDataException("Cannot open AssetBundle/无法打开 AssetBundle");
                 font = (TMP_FontAsset)bundle.LoadAllAssets(typeof(TMP_FontAsset)).FirstOrDefault();
             }
             else
             {
-                if (optionalBundle) return null;
+                if (optionalBundle)
+                {
+                    LogManager.Log(LogLevel.Debug, $"[UI/TMP] Default font bundle missing: {path}");
+                    return null;
+                }
                 if (Path.IsPathRooted(source))
                     throw new FileNotFoundException("AssetBundle file not found/找不到 AssetBundle 文件");
+                LogManager.Log(LogLevel.Debug, $"[UI/TMP] Loading Unity Resources font: {setting} => {source}");
                 font = Resources.Load(source.Replace('\\', '/'), typeof(TMP_FontAsset)) as TMP_FontAsset;
             }
 
@@ -140,6 +149,7 @@ internal static class TmpFontReplacePatch
 
             fonts.Insert(end, font);
             _fallback = (fonts, font);
+            LogManager.Log(LogLevel.Debug, $"[UI/TMP] Registered fallback font: {font.name} (index={end})");
         }
         catch (Exception exception)
         {
@@ -170,6 +180,7 @@ internal static class TmpFontReplacePatch
             harmony.Patch(AccessTools.PropertySetter(typeof(TMP_Text), nameof(TMP_Text.fontMaterial)), prefix: material);
             _overrideFont = FitGameLineHeight(font);
             _harmony = harmony;
+            LogManager.Log(LogLevel.Debug, $"[UI/TMP] Installed TMP font hooks: {_overrideFont.name}");
         }
         catch (Exception exception)
         {
@@ -197,6 +208,8 @@ internal static class TmpFontReplacePatch
         var ratio = (game.scale / game.pointSize) / (face.scale / face.pointSize);
         var ascent = game.ascentLine * ratio;
         var descent = game.descentLine * ratio;
+        LogManager.Log(LogLevel.Debug,
+            $"[UI/TMP] Line metrics in replacement font units: {font.name}={face.ascentLine - face.descentLine}, {gameFont.name}={ascent - descent}");
         if (face.ascentLine - face.descentLine <= ascent - descent) return font;
 
         face.ascentLine = ascent;
@@ -257,6 +270,8 @@ internal static class TmpFontReplacePatch
             original.Material = material;
             original.InstanceMaterial = originalInstanceMaterial;
             original.ReplacementInstanceMaterial = _instanceMaterial(label);
+            LogManager.Log(LogLevel.Debug,
+                $"[UI/TMP] Replaced label font: {label.GetType().Name} {label.name} | {font.name} => {_overrideFont.name}");
         }
         catch (Exception exception)
         {

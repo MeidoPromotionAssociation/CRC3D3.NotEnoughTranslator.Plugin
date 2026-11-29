@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 
 namespace CRC3D3.NotEnoughTranslator.Plugin.Translation;
@@ -51,9 +52,11 @@ internal sealed class TextureReplacementCatalog
             if (paths.ContainsKey(key))
                 LogManager.Warning($"[Texture] Duplicate name, later file wins/纹理重名，后加载文件覆盖: {key}: {path}");
             paths[key] = path;
+            LogManager.Log(LogLevel.Debug, $"[Image] Indexed replacement: {key} => {path}");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        LogManager.Log(LogLevel.Debug, $"[Image] Replacement count: {paths.Count} ({directory})");
         return new TextureReplacementCatalog(paths);
     }
 
@@ -87,6 +90,7 @@ internal sealed class TextureReplacementCatalog
             var bytes = File.ReadAllBytes(path);
             if (bytes.Length == 0) throw new InvalidDataException("Empty texture file.");
             data = bytes;
+            LogManager.Log(LogLevel.Debug, $"[Image] Read replacement: {key} => {path} ({bytes.Length} bytes)");
             return true;
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||

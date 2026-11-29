@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using BepInEx.Logging;
 using CRC3D3.NotEnoughTranslator.Plugin.Utils;
 
 namespace CRC3D3.NotEnoughTranslator.Plugin.Translation;
@@ -82,6 +83,7 @@ public sealed class RegexTranslationRule
 
             result.Append(input, position, input.Length - position);
             translation = result.ToString();
+            LogManager.Log(LogLevel.Debug, $"[Text/Regex] Matched rule: {_source} ({Pattern})");
             return true;
         }
         catch (RegexMatchTimeoutException exception)
