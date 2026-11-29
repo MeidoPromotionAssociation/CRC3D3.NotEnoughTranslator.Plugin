@@ -296,7 +296,10 @@ internal static class UiTextDisplayPatch
                 if (shown.Original == null) return;
                 source = shown.Original;
             }
-            else if (component.GetComponent<Localize>() is { enabled: true }) return;
+            // I2 用 "-" 关闭主词条查询，此时标签显示的仍是预制体文字。
+            // I2 uses "-" to disable the primary term lookup, leaving the prefab text in place.
+            else if (component.GetComponent<Localize>() is { enabled: true } localize && localize.Term?.Trim() != "-")
+                return;
 
             var translated = TranslateWrite(component, source);
             if (translated != current) WriteText(component, translated);
