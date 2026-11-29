@@ -8,15 +8,20 @@ namespace CRC3D3.NotEnoughTranslator.Plugin.Translation;
 /// </summary>
 internal readonly struct KagTextContext : IEquatable<KagTextContext>
 {
-    private readonly (string Filename, string Label, string Speaker, string Voice, string Target, int? Line) _fields;
+    private const string ScriptExtension = ".ks";
+    [ThreadStatic] private static (string Filename, int HashCode) _lastFilenameHash;
 
-    public string Filename => _fields.Filename;
+    private readonly int _filenameLength;
+    private readonly (string Label, string Speaker, string Voice, string Target, int? Line) _fields;
+
+    public string Filename { get; }
     public string Label => _fields.Label;
     public string Speaker => _fields.Speaker;
     public string Voice => _fields.Voice;
     public string Target => _fields.Target;
     public int? Line => _fields.Line;
-    public bool IsEmpty => Equals(default(KagTextContext));
+    public bool IsEmpty => Filename == null && Label == null && Speaker == null && Voice == null &&
+                           Target == null && !Line.HasValue;
 
     public (int Count, bool Filename, bool Label, bool Voice, bool Target, bool Speaker, bool Line) Priority
     {
@@ -35,21 +40,25 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
     }
 
     /// <summary>
-    /// 保存原始语境值，null 表示缺少该字段或词条未指定此条件。
-    /// Store raw context values, using null for unavailable fields or unspecified conditions.
+    /// 保存原始语境值，记录去掉 .ks 后缀后用于比较的文件名长度。null 表示字段缺失或词条未指定此条件。
+    /// Store the raw context and record the filename length excluding the .ks suffix for comparisons. Null indicates a missing or unspecified field.
     /// </summary>
     public KagTextContext(string filename, string label, string speaker, string voice, string target, int? line)
     {
-        _fields = (filename, label, speaker, voice, target, line);
+        Filename = filename;
+        _filenameLength = filename?.Length ?? 0;
+        if (filename?.EndsWith(ScriptExtension, StringComparison.OrdinalIgnoreCase) == true)
+            _filenameLength -= ScriptExtension.Length;
+        _fields = (label, speaker, voice, target, line);
     }
 
     /// <summary>
-    /// 对词条指定的每个字段做精确匹配。
-    /// Match every field specified by the entry exactly.
+    /// 匹配词条指定的各个字段。文件名忽略大小写，允许省略 .ks 后缀。
+    /// Match each specified field. Compare filenames case-insensitively with an optional .ks suffix.
     /// </summary>
     public bool Matches(KagTextContext actual)
     {
-        return (Filename == null || Filename == actual.Filename) &&
+        return (Filename == null || FilenameEquals(actual)) &&
                (Label == null || Label == actual.Label) &&
                (Speaker == null || Speaker == actual.Speaker) &&
                (Voice == null || Voice == actual.Voice) &&
@@ -58,10 +67,19 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
     }
 
     /// <summary>
-    /// 逐字段比较两个语境，供词条覆盖和导出去重使用。
-    /// Compare contexts field by field for entry replacement and dump deduplication.
+    /// 按匹配字段的比较规则判断完整语境是否相等，供词条覆盖和导出去重使用。
+    /// Use the matching field comparisons to compare complete contexts for entry replacement and dump deduplication.
     /// </summary>
-    public bool Equals(KagTextContext other) => _fields.Equals(other._fields);
+    public bool Equals(KagTextContext other) =>
+        FilenameEquals(other) && _fields.Equals(other._fields);
+
+    /// <summary>
+    /// 忽略大小写，直接比较两条原始文件名中去掉 .ks 后缀的部分。
+    /// Compare the original filenames case-insensitively up to the .ks suffix.
+    /// </summary>
+    private bool FilenameEquals(KagTextContext other) =>
+        _filenameLength == other._filenameLength &&
+        string.Compare(Filename, 0, other.Filename, 0, _filenameLength, StringComparison.OrdinalIgnoreCase) == 0;
 
     /// <summary>
     /// 比较另一个对象是否表示相同的 KAG 语境。
@@ -73,5 +91,20 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
     /// 计算与逐字段相等规则一致的散列值。
     /// Compute a hash code consistent with field-by-field equality.
     /// </summary>
-    public override int GetHashCode() => _fields.GetHashCode();
+    public override int GetHashCode() => (GetFilenameHashCode(), _fields).GetHashCode();
+
+    /// <summary>
+    /// 连续处理同一原始文件名时复用本线程上一次计算的散列值。
+    /// Reuse the last filename hash on this thread when successive calls use the same raw filename.
+    /// </summary>
+    private int GetFilenameHashCode()
+    {
+        var filename = Filename;
+        if (filename == null) return 0;
+        if (filename == _lastFilenameHash.Filename) return _lastFilenameHash.HashCode;
+
+        var hashCode = StringComparer.OrdinalIgnoreCase.GetHashCode(filename.Substring(0, _filenameLength));
+        _lastFilenameHash = (filename, hashCode);
+        return hashCode;
+    }
 }

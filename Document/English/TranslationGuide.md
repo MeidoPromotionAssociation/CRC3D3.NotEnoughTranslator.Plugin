@@ -115,11 +115,11 @@ NET does not use JAT's TXT files, a leading `$` regex marker, or custom multilin
 
 The catalog uses ordinal, case-sensitive exact matching on the source strings it receives. Blank translations are ignored.
 
-Use any combination of the following `context.kag` fields to scope dialogue, speaker names, or choices. String fields are case-sensitive and use values from the game's dump records. Omit `context` for a general entry.
+Use any combination of the following `context.kag` fields to scope dialogue, speaker names, or choices. You can copy `filename` from the script archive. Match the other string fields using the exact values from the game's dump records, including their case. Omit `context` for a general entry.
 
 | Field | Game data it matches |
 | --- | --- |
-| `filename` | Current script filename |
+| `filename` | Current script filename, matched case-insensitively with an optional `.ks` suffix |
 | `label` | Current KAG label. Use `""` for an unlabeled location |
 | `speaker` | Raw dialogue speaker, such as `[SF]` from `@talk name=[SF]` |
 | `voice` | Dialogue voice filename, including the `.ogg` suffix used by the game |
@@ -129,7 +129,7 @@ Use any combination of the following `context.kag` fields to scope dialogue, spe
 **Match priority**
 
 1. Consider KAG entries for the same `original`. Every field specified by an entry must match the current context. Omitted fields add no condition.
-2. Prefer the entry with more matching fields. For equal field counts, compare whether each entry specifies `filename`, `label`, `voice`, `target`, `speaker`, and `line`, in that order. At the first difference, the entry specifying that field wins. The last loaded translation wins for identical source text and conditions.
+2. Prefer the entry with more matching fields. For equal field counts, compare whether each entry specifies `filename`, `label`, `voice`, `target`, `speaker`, and `line`, in that order. At the first difference, the entry specifying that field wins. The last loaded translation wins for identical source text and conditions. Differences in case or the presence of the `.ks` suffix count as the same filename condition.
 3. On a KAG miss, try the general exact entry and then general regex rules.
 
 An entry with `filename` and `label` takes priority over one with `filename` alone. If both entries specify `filename` and `label`, the one adding `voice` wins over the one adding `line` when both match. Existing filename and label entries retain their order of both fields, filename only, then label only.
