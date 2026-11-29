@@ -83,6 +83,8 @@ CRC3D3/  (game directory)
 
 By default, NET uses `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` as the primary font for TextMesh Pro. NET skips this default if the file is absent. To use a different Unity AssetBundle containing a `TMP_FontAsset`, enter its path under `[3UI]`. Paths can be relative to the game directory or absolute.
 
+Release ZIPs include the default font bundle and its SIL Open Font License. [Third-Party Notices](THIRD-PARTY-NOTICES.md)
+
 ```ini
 EnableTMPFontReplace/启用 TMP 字体替换 = true
 OverrideFontTextMeshPro/替换 TMP 字体 = BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020
@@ -206,6 +208,8 @@ CRC3D3/  （游戏目录）
 ### 使用 TextMesh Pro 字体
 
 NET 默认使用 `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` 替换游戏的 TextMesh Pro 主字体。未安装这个文件时会自动跳过。要使用其他包含 `TMP_FontAsset` 的 Unity AssetBundle，可以在 `[3UI]` 中填写相对游戏目录的路径或绝对路径。
+
+发布 ZIP 附带默认字体包和 SIL 开放字体许可证。[第三方声明](THIRD-PARTY-NOTICES.md)
 
 ```ini
 EnableTMPFontReplace/启用 TMP 字体替换 = true

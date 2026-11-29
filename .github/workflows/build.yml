@@ -46,6 +46,9 @@ jobs:
           dotnet build CRC3D3.NotEnoughTranslator.Plugin/CRC3D3.NotEnoughTranslator.Plugin.csproj
           -c Release
 
+      - name: Fetch Default TMP Font
+        run: bash .github/scripts/fetch_tmp_font.sh "${RUNNER_TEMP}/net-tmp-font.bundle"
+
       # 顺手打一次包，PR 上就能看出发布包是不是还能正常组装
       # Package as well, so a PR already shows whether the release archive still assembles
       - name: Package Archive
@@ -54,6 +57,7 @@ jobs:
           python3 .github/scripts/package.py \
             --version "${VERSION}" \
             --build-root CRC3D3.NotEnoughTranslator.Plugin/bin/Release \
+            --font-file "${RUNNER_TEMP}/net-tmp-font.bundle" \
             --output-dir dist
           ls -l dist/
 

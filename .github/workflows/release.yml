@@ -113,11 +113,21 @@ jobs:
           dotnet build CRC3D3.NotEnoughTranslator.Plugin/CRC3D3.NotEnoughTranslator.Plugin.csproj
           -c Release
 
+      - name: Fetch Default TMP Font
+        # 旧 tag 仍使用当时的打包脚本 / Older tags use the packaging scripts from their own checkout
+        if: ${{ hashFiles('.github/scripts/fetch_tmp_font.sh') != '' }}
+        run: bash .github/scripts/fetch_tmp_font.sh "${RUNNER_TEMP}/net-tmp-font.bundle"
+
       - name: Package Release Archive
         run: |
+          FONT_ARGS=()
+          if [[ -f .github/scripts/fetch_tmp_font.sh ]]; then
+            FONT_ARGS=(--font-file "${RUNNER_TEMP}/net-tmp-font.bundle")
+          fi
           python3 .github/scripts/package.py \
             --version "${{ steps.meta.outputs.version }}" \
             --build-root CRC3D3.NotEnoughTranslator.Plugin/bin/Release \
+            "${FONT_ARGS[@]}" \
             --output-dir dist
           ls -l dist/
 

@@ -8,6 +8,8 @@
     BepInEx/plugins/CRC3D3.NotEnoughTranslator.Plugin.dll
     BepInEx/NotEnoughTranslator/NET-README.md
     BepInEx/NotEnoughTranslator/NET-README.txt
+    BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020
+    BepInEx/NotEnoughTranslator/THIRD-PARTY-NOTICES.md
     BepInEx/NotEnoughTranslator/Document文档/...
 
 两个 README 和文档都放在插件自己的资源目录下，而不是游戏根目录：既不往游戏根目录丢文件，
@@ -32,6 +34,7 @@ break it.
 """
 
 import argparse
+import hashlib
 import os
 import sys
 import time
@@ -49,6 +52,14 @@ PLUGIN_DIR_IN_ZIP = "BepInEx/plugins"
 # both README files and the docs live under it
 RESOURCE_DIR_IN_ZIP = "BepInEx/NotEnoughTranslator"
 DOCS_DIR_NAME = "Document文档"
+
+# InoryS/TMP_font v3 的原始字体包及其 SHA-256。
+# The original font bundle from InoryS/TMP_font v3 and its SHA-256.
+FONT_NAME = "NotoSansSC_sdf32_optimized_12k_lz4_2020"
+FONT_SHA256 = "88ccfca96d62f4e30ee5aeb46c56a0d9c093a5856be371e37e5b92de1b12cf1e"
+FONT_IN_ZIP = f"{RESOURCE_DIR_IN_ZIP}/{FONT_NAME}"
+NOTICES_SRC = "THIRD-PARTY-NOTICES.md"
+NOTICES_IN_ZIP = f"{RESOURCE_DIR_IN_ZIP}/{NOTICES_SRC}"
 
 # 仓库内的 README 源 → 包内路径：README.md 是完整说明，.github/NET-README.txt 是给人先看的简短版
 # README sources in the repo → archive paths: README.md is the full manual, the one under
@@ -129,10 +140,14 @@ def collect_docs(repo_root):
 
 
 def main():
+    """校验输入并组装发布 ZIP。
+    Verify the inputs and assemble the release ZIP."""
     parser = argparse.ArgumentParser(description="Assemble the release zip")
     parser.add_argument("--version", required=True, help="例如 0.0.1 / e.g. 0.0.1")
     parser.add_argument("--build-root", required=True,
                         help="dotnet build 的输出根目录（bin/Release）/ dotnet build output root")
+    parser.add_argument("--font-file", required=True,
+                        help="下载的默认 TMP 字体包 / Downloaded default TMP font bundle")
     parser.add_argument("--repo-root", default=".", help="仓库根目录 / repository root")
     parser.add_argument("--output-dir", default="dist", help="zip 输出目录 / output directory")
     args = parser.parse_args()
@@ -142,13 +157,21 @@ def main():
     plugin_dll = os.path.join(build_dir, PLUGIN_DLL)
     readme_md = os.path.join(repo_root, README_MD_SRC)
     readme_txt = os.path.join(repo_root, README_TXT_SRC)
+    notices = os.path.join(repo_root, NOTICES_SRC)
 
     if not os.path.isfile(plugin_dll):
         found = sorted(os.listdir(build_dir)) if os.path.isdir(build_dir) else []
         sys.exit(f"::error::{PLUGIN_DLL} not found in {build_dir}, got {found}")
-    for path in (readme_md, readme_txt):
+    for path in (readme_md, readme_txt, args.font_file, notices):
         if not os.path.isfile(path):
             sys.exit(f"::error::missing file: {path}")
+
+    font_digest = hashlib.sha256()
+    with open(args.font_file, "rb") as font:
+        for chunk in iter(lambda: font.read(1024 * 1024), b""):
+            font_digest.update(chunk)
+    if font_digest.hexdigest() != FONT_SHA256:
+        sys.exit(f"::error::SHA-256 mismatch for {FONT_NAME}: {args.font_file}")
 
     docs = collect_docs(repo_root)
     os.makedirs(os.path.join(repo_root, args.output_dir), exist_ok=True)
@@ -161,6 +184,8 @@ def main():
         f"{RESOURCE_DIR_IN_ZIP}/",
         README_MD_IN_ZIP,
         README_TXT_IN_ZIP,
+        FONT_IN_ZIP,
+        NOTICES_IN_ZIP,
     }
     if docs:
         expected.add(f"{DOCS_DIR_IN_ZIP}/")
@@ -185,6 +210,8 @@ def main():
         emit_dir(RESOURCE_DIR_IN_ZIP)
         add_file(zf, readme_md, README_MD_IN_ZIP, text=True, rewrite=README_LINK_REWRITES)
         add_file(zf, readme_txt, README_TXT_IN_ZIP, text=True)
+        add_file(zf, args.font_file, FONT_IN_ZIP)
+        add_file(zf, notices, NOTICES_IN_ZIP, text=True)
         # 文档按目录建条目，保证解压后目录结构完整
         # Emit directory entries so the doc tree is complete after extraction
         for src, rel in docs:
