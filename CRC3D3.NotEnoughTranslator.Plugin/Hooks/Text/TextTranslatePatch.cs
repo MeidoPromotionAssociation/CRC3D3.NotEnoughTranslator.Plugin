@@ -275,7 +275,7 @@ internal static class TextTranslatePatch
         try
         {
             var found = scriptSource
-                ? TextTranslateManager.TryGetOriginalTranslation(text, out var translated, ReadLookupContext(text))
+                ? TextTranslateManager.TryGetOriginalTranslation(text, out var translated, ReadLookupContext(text), scriptSource: true)
                 : TextTranslateManager.TryGetTranslation(text, out translated);
             if (found && !string.IsNullOrWhiteSpace(translated))
             {

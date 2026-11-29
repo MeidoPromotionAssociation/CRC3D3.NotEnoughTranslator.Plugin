@@ -116,9 +116,9 @@ NET does not use JAT's TXT files, a leading `$` regex marker, or custom multilin
 
 ### 4.1 Exact Matching
 
-The catalog uses ordinal, case-sensitive exact matching on the source strings it receives. Blank translations are ignored.
+The catalog uses ordinal exact matching on source strings and ignores blank translations. Scenario exact matching ignores the case of valid character-name placeholders, such as `[sf]` and `[SF]` or `[hf6]` and `[HF6]`. Other source characters remain case-sensitive.
 
-Use any combination of the following `context.kag` fields to scope dialogue, speaker names, or choices. You can copy `filename` from the script archive. Match the other string fields using the exact values from the game's dump records, including their case. Omit `context` for a general entry.
+Use any combination of the following `context.kag` fields to scope dialogue, speaker names, or choices. You can copy `filename` from the script archive. Character-name placeholders in `speaker` also match case-insensitively. Match the other fields using the exact values from the game's dump records. Omit `context` for a general entry.
 
 | Field | Game data it matches |
 | --- | --- |
@@ -144,7 +144,7 @@ An entry with `filename` and `label` takes priority over one with `filename` alo
 {"original":"そうですね。","text":"我也这么想。","context":{"kag":{"label":"discussion"}}}
 ```
 
-ADV text follows the game's trimming rules. Keep character-name placeholders in `original` and write script line breaks `|` as `\n`. An entry containing both `context.kag` and `regex: true` is skipped as invalid.
+ADV text follows the game's trimming rules. Keep character-name placeholders in `original` and in the translation, where the game expands them in either case. Write script line breaks `|` as `\n`. An entry containing both `context.kag` and `regex: true` is skipped as invalid.
 
 #### Writing JSONL Entries from KAG Scripts
 
@@ -536,7 +536,7 @@ UI reloading forces an I2 refresh. A general-text reload looks up the original t
 The plugin creates `Dump/UI/Text`, `Dump/UI/Sprite`, `Dump/Text`, and `Dump/Texture` at startup. All dump switches under `[6Dump]` are off by default.
 
 - `EnableTermDump`: after the first UI snapshot is published, untranslated text-term queries produce CSV records with `Term,Original,Translation`. `Original` is the game's returned display text and `Translation` starts empty. Non-text terms and explicit-language queries are excluded. The UI module must remain enabled; triggering a resource reload can capture another localization pass for currently displayed UI.
-- `EnableTextDump` exports misses after general-text resources load. UI entries are deduplicated by source text and all available `context.ui` fields. Scenario entries use source text and all available `context.kag` fields. Keep the fields that distinguish a translation to let an entry cover several locations. Dictionary-only probes do not trigger dumps.
+- `EnableTextDump` exports misses after general-text resources load. UI entries are deduplicated by source text and all available `context.ui` fields. Scenario entries use the catalog's source and context matching rules for deduplication. A standalone character-name placeholder is skipped. Placeholders in dialogue and `context.kag.speaker` keep their original spelling in the dump. Keep the fields that distinguish a translation to let an entry cover several locations. Dictionary-only probes do not trigger dumps.
 - `EnableSpriteDump` exports uGUI sprites without an applied UI replacement to `Dump/UI/Sprite`. Keep `[3UI]`'s `EnableUISpriteReplace` on, even when `UI/Sprite` is empty. NET checks active images when resources load or reload and captures sprites as images are enabled or assigned. It reconstructs rotated or tightly packed atlas entries at the sprite's original size with transparency. Existing PNGs are preserved.
 - `EnableTexturesDump`: when a sprite loads without a matching replacement, its original texture is encoded as PNG into `Dump/Texture` (unreadable textures are copied through a temporary RenderTexture first). Each name is attempted once per run; existing files are not overwritten, and incomplete temporary writes are not published as PNG files. This dumps only sprites that actually load, not the whole game.
 - UI terms and general text are deduplicated separately with Ordinal matching for the plugin session. Hot reloads do not reset these records. CSV quoting and JSON escaping preserve commas, quotes, backslashes, and line breaks; there is no normalized TXT copy.

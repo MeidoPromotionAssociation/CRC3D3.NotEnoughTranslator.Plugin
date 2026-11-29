@@ -99,8 +99,10 @@ public static class DumpManager
     /// 按原文与可用语境去重，并写入词库可读取的 JSONL 模板。
     /// Deduplicate by source text and available context, and serialize a JSONL template that the catalog can read.
     /// </summary>
-    internal static void DumpText(string original, TextContext context)
+    internal static void DumpText(string original, TextContext context, bool scriptSource = false)
     {
+        if (KagNamePlaceholder.IsStandalone(original)) return;
+
         var name = context.Name;
         var kagContext = context.Kag;
         if (name.Source == NameTextContext.Script)
@@ -108,9 +110,9 @@ public static class DumpManager
 
         lock (SyncRoot)
         {
-            if (!_initialized || !NotEnoughTranslator.EnableTextDump.Value ||
-                string.IsNullOrWhiteSpace(original) ||
-                !DumpedTexts.Add((context, original))) return;
+            if (!_initialized || !NotEnoughTranslator.EnableTextDump.Value || string.IsNullOrWhiteSpace(original)) return;
+            var key = scriptSource || context.IsScript ? KagNamePlaceholder.Normalize(original, out _) : original;
+            if (!DumpedTexts.Add((context, key))) return;
 
             var record = new JObject { ["original"] = original, ["text"] = string.Empty };
             if (!name.IsEmpty)

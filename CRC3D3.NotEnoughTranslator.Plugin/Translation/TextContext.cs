@@ -12,6 +12,7 @@ internal readonly struct TextContext : IEquatable<TextContext>
     public UiTextContext Ui { get; }
     public NameTextContext Name { get; }
     public bool IsEmpty => Kag.IsEmpty && Ui.IsEmpty && Name.IsEmpty;
+    public bool IsScript => !Kag.IsEmpty || Name.Source == NameTextContext.Script;
 
     /// <summary>
     /// 使用剧情语境创建查询或词条条件。

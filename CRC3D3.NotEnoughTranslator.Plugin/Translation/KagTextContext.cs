@@ -12,11 +12,12 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
     [ThreadStatic] private static (string Filename, int HashCode) _lastFilenameHash;
 
     private readonly int _filenameLength;
+    private readonly string _speaker;
     private readonly (string Label, string Speaker, string Voice, string Target, int? Line) _fields;
 
     public string Filename { get; }
     public string Label => _fields.Label;
-    public string Speaker => _fields.Speaker;
+    public string Speaker => _speaker;
     public string Voice => _fields.Voice;
     public string Target => _fields.Target;
     public int? Line => _fields.Line;
@@ -40,8 +41,8 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
     }
 
     /// <summary>
-    /// 保存原始语境值，记录去掉 .ks 后缀后用于比较的文件名长度。null 表示字段缺失或词条未指定此条件。
-    /// Store the raw context and record the filename length excluding the .ks suffix for comparisons. Null indicates a missing or unspecified field.
+    /// 保留原始文件名和说话人，并保存文件名比较长度和说话人标记查询键。
+    /// Preserve the raw filename and speaker and store the filename comparison length and normalized speaker key.
     /// </summary>
     public KagTextContext(string filename, string label, string speaker, string voice, string target, int? line)
     {
@@ -49,18 +50,19 @@ internal readonly struct KagTextContext : IEquatable<KagTextContext>
         _filenameLength = filename?.Length ?? 0;
         if (filename?.EndsWith(ScriptExtension, StringComparison.OrdinalIgnoreCase) == true)
             _filenameLength -= ScriptExtension.Length;
-        _fields = (label, speaker, voice, target, line);
+        _speaker = speaker;
+        _fields = (label, KagNamePlaceholder.Normalize(speaker, out _), voice, target, line);
     }
 
     /// <summary>
-    /// 匹配词条指定的各个字段。文件名忽略大小写，允许省略 .ks 后缀。
-    /// Match each specified field. Compare filenames case-insensitively with an optional .ks suffix.
+    /// 匹配词条指定的字段，忽略文件名和说话人占位符的大小写。
+    /// Match the specified fields, ignoring case in filenames and speaker placeholders.
     /// </summary>
     public bool Matches(KagTextContext actual)
     {
         return (Filename == null || FilenameEquals(actual)) &&
                (Label == null || Label == actual.Label) &&
-               (Speaker == null || Speaker == actual.Speaker) &&
+               (_fields.Speaker == null || _fields.Speaker == actual._fields.Speaker) &&
                (Voice == null || Voice == actual.Voice) &&
                (Target == null || Target == actual.Target) &&
                (!Line.HasValue || Line == actual.Line);

@@ -14,6 +14,7 @@ public sealed class TranslationCatalog
         Array.Empty<RegexTranslationRule>());
 
     private readonly Dictionary<string, string> _translations;
+    private readonly Dictionary<string, string> _scriptPlaceholderTranslations;
     private readonly Dictionary<string, (TextContext Context, string Text)[]> _contextualTranslations;
     private readonly HashSet<string> _uiSources;
     private readonly int _contextualExactCount;
@@ -40,9 +41,12 @@ public sealed class TranslationCatalog
     /// </summary>
     internal TranslationCatalog(IDictionary<string, string> translations,
         IEnumerable<RegexTranslationRule> rules,
-        IDictionary<(TextContext Context, string Original), string> contextualTranslations)
+        IDictionary<(TextContext Context, string Original), string> contextualTranslations,
+        IDictionary<string, string> scriptPlaceholderTranslations = null)
     {
         _translations = new Dictionary<string, string>(translations, StringComparer.Ordinal);
+        if (scriptPlaceholderTranslations?.Count > 0)
+            _scriptPlaceholderTranslations = new Dictionary<string, string>(scriptPlaceholderTranslations, StringComparer.Ordinal);
         _rules = new List<RegexTranslationRule>(rules).ToArray();
         if (contextualTranslations == null || contextualTranslations.Count == 0) return;
 
@@ -72,6 +76,35 @@ public sealed class TranslationCatalog
     /// </summary>
     internal bool TryGetTranslation(string sourceText, TextContext context, out string translation)
     {
+        if (context.IsScript) return TryGetScriptTranslation(sourceText, context, out translation);
+        if (TryGetContextualTranslation(sourceText, context, out translation)) return true;
+        return context.Name.IsEmpty && TryGetTranslation(sourceText, out translation);
+    }
+
+    /// <summary>
+    /// 用统一大小写的占位符查询剧情精确词条，再用原文查询通用词库。
+    /// Look up exact scenario entries with normalized placeholder casing, then query the general catalog with the raw source.
+    /// </summary>
+    internal bool TryGetScriptTranslation(string sourceText, TextContext context, out string translation)
+    {
+        if ((_contextualTranslations != null || _scriptPlaceholderTranslations != null) &&
+            !string.IsNullOrEmpty(sourceText))
+        {
+            var key = KagNamePlaceholder.Normalize(sourceText, out var hasPlaceholder);
+            if (TryGetContextualTranslation(key, context, out translation)) return true;
+            if (hasPlaceholder && _scriptPlaceholderTranslations != null &&
+                _scriptPlaceholderTranslations.TryGetValue(key, out translation)) return true;
+        }
+
+        return TryGetTranslation(sourceText, out translation);
+    }
+
+    /// <summary>
+    /// 按优先级查询与原文和语境都匹配的精确词条。
+    /// Look up exact entries matching the source and context in priority order.
+    /// </summary>
+    private bool TryGetContextualTranslation(string sourceText, TextContext context, out string translation)
+    {
         if (_contextualTranslations != null && !context.IsEmpty && !string.IsNullOrEmpty(sourceText) &&
             _contextualTranslations.TryGetValue(sourceText, out var candidates))
         {
@@ -83,8 +116,6 @@ public sealed class TranslationCatalog
             }
         }
 
-        if (context.Name.IsEmpty || context.Name.Source == NameTextContext.Script)
-            return TryGetTranslation(sourceText, out translation);
         translation = null;
         return false;
     }

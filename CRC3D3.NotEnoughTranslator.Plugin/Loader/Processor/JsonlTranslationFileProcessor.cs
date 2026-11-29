@@ -81,7 +81,8 @@ public sealed class JsonlTranslationFileProcessor : ITranslationFileProcessor
                         uiToken != null ? new TextContext(ReadUiContext(uiToken)) :
                         ReadNameContext(nameToken);
                     if (string.IsNullOrWhiteSpace(text)) continue;
-                    result.ContextualTextTranslations[(conditions, original)] = text;
+                    var key = conditions.IsScript ? KagNamePlaceholder.Normalize(original, out _) : original;
+                    result.ContextualTextTranslations[(conditions, key)] = text;
                 }
                 else if (regexToken?.Value<bool>() == true)
                     result.TextRegexTranslations.Add(new RegexTranslationRule(original, text, _regexTimeout, location));
@@ -89,6 +90,8 @@ public sealed class JsonlTranslationFileProcessor : ITranslationFileProcessor
                 {
                     if (string.IsNullOrWhiteSpace(text)) continue;
                     result.TextTranslations[original] = text;
+                    var key = KagNamePlaceholder.Normalize(original, out var hasPlaceholder);
+                    if (hasPlaceholder) result.ScriptPlaceholderTranslations[key] = text;
                 }
 
                 entriesCount++;

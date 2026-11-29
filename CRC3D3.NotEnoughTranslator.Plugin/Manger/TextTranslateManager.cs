@@ -84,17 +84,20 @@ public static class TextTranslateManager
     /// <param name="sourceText">待翻译的已知原文 / The known source text to translate.</param>
     /// <param name="translation">命中时返回的译文 / The translation returned on a match.</param>
     /// <param name="context">可选的剧情、界面或名字语境 / The optional scenario, UI, or name context.</param>
+    /// <param name="scriptSource">原文来自剧情显示入口时为 true / True if the original comes from a scenario display entry.</param>
     /// <returns>词库命中时为 true / True if the catalog matches.</returns>
     internal static bool TryGetOriginalTranslation(string sourceText, out string translation,
-        TextContext context = default)
+        TextContext context = default, bool scriptSource = false)
     {
         var catalog = _catalog;
-        var found = catalog.TryGetTranslation(sourceText, context, out translation);
+        var found = scriptSource
+            ? catalog.TryGetScriptTranslation(sourceText, context, out translation)
+            : catalog.TryGetTranslation(sourceText, context, out translation);
         if (LogManager.IsEnabled(LogLevel.Debug) && catalog != TranslationCatalog.Empty && !string.IsNullOrWhiteSpace(sourceText))
             LogLookup(sourceText, translation, found, context);
         if (found) return true;
         if (catalog != TranslationCatalog.Empty && NotEnoughTranslator.EnableTextDump.Value)
-            DumpManager.DumpText(sourceText, context);
+            DumpManager.DumpText(sourceText, context, scriptSource);
         return false;
     }
 
@@ -214,7 +217,7 @@ public static class TextTranslateManager
     private static void ApplyResult(TranslationLoadResult result)
     {
         _catalog = new TranslationCatalog(result.TextTranslations, result.TextRegexTranslations,
-            result.ContextualTextTranslations);
+            result.ContextualTextTranslations, result.ScriptPlaceholderTranslations);
         TranslatedTexts.Clear();
         UiTextDisplayPatch.RefreshVisible();
         LogManager.Info($"[Text] Loaded/已加载 {ExactCount} exact, {RegexCount} regex, " +
