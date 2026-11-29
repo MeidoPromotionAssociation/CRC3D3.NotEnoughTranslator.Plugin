@@ -34,7 +34,7 @@ public static class TextTranslateManager
         if (_module != null || !NotEnoughTranslator.EnableTextTranslation.Value) return;
         try
         {
-            _displayHarmony = Harmony.CreateAndPatchAll(typeof(TextTranslatePatch), TextTranslatePatch.HarmonyId);
+            _displayHarmony = TextTranslatePatch.Install();
         }
         catch (Exception exception)
         {

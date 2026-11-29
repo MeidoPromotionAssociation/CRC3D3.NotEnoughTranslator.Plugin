@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Threading;
+using BepInEx.Logging;
 using CRC.UI;
 using CRC3D3.NotEnoughTranslator.Plugin.Manger;
 using CRC3D3.NotEnoughTranslator.Plugin.Translation;
@@ -13,9 +14,7 @@ namespace CRC3D3.NotEnoughTranslator.Plugin.Hooks.Text;
 
 /// <summary>
 /// 通用文本显示补丁集合：在游戏的具体显示入口把原文交给 Text 词典。
-/// 由 <see cref="TextTranslateManager"/> 通过 CreateAndPatchAll 一次性安装。
 /// General-text display patches that hand source strings to the Text dictionary at each display entry.
-/// Installed in one go by <see cref="TextTranslateManager"/> through CreateAndPatchAll.
 /// </summary>
 internal static class TextTranslatePatch
 {
@@ -48,6 +47,36 @@ internal static class TextTranslatePatch
     }
 
     /// <summary>
+    /// 安装通用文本补丁，并从 BaseKagManager 及其游戏子类中查找各自声明的对白和选项标签。
+    /// Install the general-text patches and find dialogue and choice tags declared by BaseKagManager or its game subclasses.
+    /// </summary>
+    internal static Harmony Install()
+    {
+        var patchType = typeof(TextTranslatePatch);
+        var harmony = Harmony.CreateAndPatchAll(patchType, HarmonyId);
+        var dialoguePrefix = new HarmonyMethod(patchType, nameof(DialoguePrefix));
+        var choicePrefix = new HarmonyMethod(patchType, nameof(ChoicePrefix));
+        var finalizer = new HarmonyMethod(patchType, nameof(RestoreScriptScope));
+        var managerType = typeof(BaseKagManager);
+        var kagAssembly = AccessTools.DeclaredField(managerType, "kag").FieldType.Assembly;
+        var tagParameters = new[] { kagAssembly.GetType("KagTagSupport", throwOnError: true) };
+        foreach (var type in AccessTools.GetTypesFromAssembly(managerType.Assembly))
+        {
+            if (!managerType.IsAssignableFrom(type)) continue;
+
+            var dialogue = AccessTools.DeclaredMethod(type, "TagHitRet", tagParameters);
+            var choice = AccessTools.DeclaredMethod(type, "TagChoicesSet", tagParameters);
+            if (dialogue == null && choice == null) continue;
+
+            if (dialogue != null) harmony.Patch(dialogue, prefix: dialoguePrefix, finalizer: finalizer);
+            if (choice != null) harmony.Patch(choice, prefix: choicePrefix, finalizer: finalizer);
+            LogManager.Log(LogLevel.Debug, $"[Text] KAG hooks for {type.FullName}: dialogue={dialogue != null}, choice={choice != null}");
+        }
+
+        return harmony;
+    }
+
+    /// <summary>
     /// TMP 显示补丁缺失时使用系统消息队列入口查询通用词库。
     /// Look up system messages at the queue entry when the TMP display hook is unavailable.
     /// </summary>
@@ -63,9 +92,7 @@ internal static class TextTranslatePatch
     /// 进入对白标签时读取剧本位置、原始说话人和语音文件名，并保存外层标签状态。
     /// Capture the script location, raw speaker, and voice filename on entry to the dialogue tag and save the enclosing state.
     /// </summary>
-    [HarmonyPatch(typeof(ADVKagManager), nameof(ADVKagManager.TagHitRet))]
-    [HarmonyPrefix]
-    private static void DialoguePrefix(ADVKagManager __instance, ADVKagManager.MessageData ___textData,
+    private static void DialoguePrefix(BaseKagManager __instance, ADVKagManager.MessageData ___textData,
         out ScriptScope? __state)
     {
         __state = _scriptScope;
@@ -77,23 +104,10 @@ internal static class TextTranslatePatch
     }
 
     /// <summary>
-    /// 对白标签结束或抛出异常后恢复外层标签状态。
-    /// Restore the enclosing tag state when the dialogue tag returns or throws.
-    /// </summary>
-    [HarmonyPatch(typeof(ADVKagManager), nameof(ADVKagManager.TagHitRet))]
-    [HarmonyFinalizer]
-    private static void DialogueFinalizer(ScriptScope? __state)
-    {
-        if (__state is ScriptScope previous) _scriptScope = previous;
-    }
-
-    /// <summary>
     /// 进入选项标签时读取剧本位置和跳转目标，并保存外层标签状态。
     /// Capture the script location and jump target on entry to the choice tag and save the enclosing state.
     /// </summary>
-    [HarmonyPatch(typeof(ADVKagManager), nameof(ADVKagManager.TagChoicesSet))]
-    [HarmonyPrefix]
-    private static void ChoicePrefix(ADVKagManager __instance, object __0, out ScriptScope? __state)
+    private static void ChoicePrefix(BaseKagManager __instance, object __0, out ScriptScope? __state)
     {
         __state = _scriptScope;
         _scriptScope = new ScriptScope
@@ -104,12 +118,10 @@ internal static class TextTranslatePatch
     }
 
     /// <summary>
-    /// 选项标签结束或抛出异常后恢复外层标签状态。
-    /// Restore the enclosing tag state when the choice tag returns or throws.
+    /// 对白或选项标签结束或抛出异常后恢复外层标签状态。
+    /// Restore the enclosing tag state when a dialogue or choice tag returns or throws.
     /// </summary>
-    [HarmonyPatch(typeof(ADVKagManager), nameof(ADVKagManager.TagChoicesSet))]
-    [HarmonyFinalizer]
-    private static void ChoiceFinalizer(ScriptScope? __state)
+    private static void RestoreScriptScope(ScriptScope? __state)
     {
         if (__state is ScriptScope previous) _scriptScope = previous;
     }
@@ -118,7 +130,7 @@ internal static class TextTranslatePatch
     /// 读取标签执行时的 KAG 位置，保留已成功读取的字段。
     /// Read the KAG location at tag execution, retaining any fields already read successfully.
     /// </summary>
-    private static KagTextContext ReadKagContext(ADVKagManager instance, string speaker = null, string voice = null,
+    private static KagTextContext ReadKagContext(BaseKagManager instance, string speaker = null, string voice = null,
         string target = null)
     {
         string filename = null;
