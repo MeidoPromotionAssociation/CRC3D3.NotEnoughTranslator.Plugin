@@ -1,6 +1,6 @@
 [English](#english) | [简体中文](#简体中文)
 
-[![GitHub Downloads](https://img.shields.io/github/downloads/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/total)](https://github.com/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/releases)
+[![GitHub Downloads](https://img.shields.io/github/downloads/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/total)](https://github.com/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin/releases) [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin)
 
 # CRC3D3.NotEnoughTranslator.Plugin
 
