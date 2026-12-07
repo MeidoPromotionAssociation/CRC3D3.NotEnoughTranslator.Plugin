@@ -243,7 +243,7 @@ NET 先读取各资源目录中的直属文件，再扫描子目录。子目录�
 
 - **修改翻译文件后怎么生效？** 重启游戏，或在 `[2General]` 中设置 `ReloadTranslateResource` 快捷键后按下。该快捷键默认未绑定。
 - **可以和 XUnity.AutoTranslator 一起用吗？** 可以。默认设置下，XUnity.AutoTranslator 会跳过 NET 已应用并登记的译文，其余文本仍可交给它翻译。[XUAT 互操作说明](Document/简体中文_SimplifiedChinese/翻译指南.md#8-xuat-互操作)
-- - **插件完全无法工作**：检查 `BepInEx\config\BepInEx.cfg` 文件，并将 `HideManagerGameObject` 设置为 `true`。
+- **插件完全不工作**：检查 `BepInEx\config\BepInEx.cfg` 文件，并将 `HideManagerGameObject` 设置为 `true`。
 
 ### 文档
 
