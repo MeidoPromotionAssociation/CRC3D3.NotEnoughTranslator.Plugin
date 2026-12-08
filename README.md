@@ -81,9 +81,12 @@ CRC3D3/  (game directory)
 
 ### Using a TextMesh Pro Font
 
-By default, NET uses `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` as the primary font for TextMesh Pro. NET skips this default if the file is absent. To use a different Unity AssetBundle containing a `TMP_FontAsset`, enter its path under `[3UI]`. Paths can be relative to the game directory or absolute.
+Since CRC3D3 uses the `Root_BIZUDGothic-Regular SDF` TextMesh Pro font—which lacks support for Chinese and Korean characters—NET defaults to using `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` as a replacement for the game's primary TextMesh Pro font.
+This font is included in the release package by default; if the file is deleted or cannot be found, the replacement process will simply be skipped.
 
-Release ZIPs include the default font bundle and its SIL Open Font License. [Third-Party Notices](THIRD-PARTY-NOTICES.md)
+To use a different Unity AssetBundle containing a `TMP_FontAsset`, you may specify either a relative path (from the game's root directory) or an absolute path under the `[3UI]` section.
+
+Information regarding the default font package (`NotoSansSC_sdf32_optimized_12k_lz4_2020`) and its associated SIL Open Font License can be found in the [Third-Party Notices](THIRD-PARTY-NOTICES.md).
 
 ```ini
 EnableTMPFontReplace/启用 TMP 字体替换 = true
@@ -91,9 +94,15 @@ OverrideFontTextMeshPro/替换 TMP 字体 = BepInEx/NotEnoughTranslator/NotoSans
 FallbackFontTextMeshPro/回退 TMP 字体 =
 ```
 
-Set `EnableTMPFontReplace/启用 TMP 字体替换` to `false` to turn off primary font replacement. `FallbackFontTextMeshPro/回退 TMP 字体` independently sets a font for missing glyphs. For compatible SDF materials, primary font replacement keeps the game's shader and material settings, including masks and outlines. Restart the game after changing these settings.
+Setting `EnableTMPFontReplace/启用 TMP 字体替换` to `false` will disable the primary font replacement. This option replaces the game's default TextMesh Pro font directly.
 
-NET uses the first `TMP_FontAsset` in the AssetBundle. You can also specify a font path in the game's Unity Resources. When using XUnity.AutoTranslator alongside NET, configure TMP fonts in one plugin.
+The `FallbackFontTextMeshPro/回退 TMP 字体` option can be configured independently. It does not replace the game's primary TextMesh Pro font; instead, it serves as a fallback, providing glyphs whenever the game's active font lacks the required characters.
+
+When replacing the primary font, the original shaders, masks, and outline settings associated with the SDF material are preserved. Changes will take effect after restarting the game.
+
+NET utilizes the first `TMP_FontAsset` found within an AssetBundle; it also supports paths to Unity Resources-based fonts located within the game.
+
+If using this alongside XUnity.AutoTranslator, it is recommended to use the replacement feature provided by NET and disable the corresponding feature in XUnity.AutoTranslator (by leaving the value unset).
 
 ### How NET Reads Translation Files
 
@@ -208,9 +217,12 @@ CRC3D3/  （游戏目录）
 
 ### 使用 TextMesh Pro 字体
 
-NET 默认使用 `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` 替换游戏的 TextMesh Pro 主字体。未安装这个文件时会自动跳过。要使用其他包含 `TMP_FontAsset` 的 Unity AssetBundle，可以在 `[3UI]` 中填写相对游戏目录的路径或绝对路径。
+由于 CRC3D3 使用 `Root_BIZUDGothic-Regular SDF` TextMesh Pro 字体，其不包含中韩文字，因此 NET 默认使用 `BepInEx/NotEnoughTranslator/NotoSansSC_sdf32_optimized_12k_lz4_2020` 替换游戏的 TextMesh Pro 主字体。
+发布包内已默认包含此字体，删除或未找到这个文件时会自动跳过。 
 
-发布 ZIP 附带默认字体包和 SIL 开放字体许可证。[第三方声明](THIRD-PARTY-NOTICES.md)
+要使用其他包含 `TMP_FontAsset` 的 Unity AssetBundle，可以在 `[3UI]` 中填写相对游戏目录的路径或绝对路径。
+
+发布包附带默认字体包 `NotoSansSC_sdf32_optimized_12k_lz4_2020` 的说明和 SIL 开放字体许可证见 [第三方声明](THIRD-PARTY-NOTICES.md)
 
 ```ini
 EnableTMPFontReplace/启用 TMP 字体替换 = true
@@ -218,9 +230,15 @@ OverrideFontTextMeshPro/替换 TMP 字体 = BepInEx/NotEnoughTranslator/NotoSans
 FallbackFontTextMeshPro/回退 TMP 字体 =
 ```
 
-将 `EnableTMPFontReplace/启用 TMP 字体替换` 设为 `false` 即可关闭主字体替换。`FallbackFontTextMeshPro/回退 TMP 字体` 可以独立配置，用于补齐缺失字形。主字体替换会为兼容的 SDF 材质保留游戏原有的着色器、遮罩和描边设置。修改后重启游戏生效。
+将 `EnableTMPFontReplace/启用 TMP 字体替换` 设为 `false` 即可关闭主字体替换，此选项会直接替换游戏默认使用的 TextMesh Pro 字体。
 
-NET 使用 AssetBundle 中第一个 `TMP_FontAsset`，也支持填写游戏内的 Unity Resources 字体路径。与 XUnity.AutoTranslator 共用时，在其中一个插件里配置 TMP 字体即可。
+`FallbackFontTextMeshPro/回退 TMP 字体` 可以独立配置，此选项不会直接替换游戏使用 TextMesh Pro 字体，而是在游戏字体缺失字形时使用此字体内的字形。
+
+主字体替换会为兼容的 SDF 材质保留游戏原有的着色器、遮罩和描边设置。修改后重启游戏生效。
+
+NET 使用 AssetBundle 中第一个 `TMP_FontAsset`，也支持填写游戏内的 Unity Resources 字体路径。
+
+与 XUnity.AutoTranslator 共用时，建议使用 NET 内的替换功能，关闭 XUnity.AutoTranslator 的替换功能（不设置值）。
 
 ### NET 如何读取翻译文件
 
