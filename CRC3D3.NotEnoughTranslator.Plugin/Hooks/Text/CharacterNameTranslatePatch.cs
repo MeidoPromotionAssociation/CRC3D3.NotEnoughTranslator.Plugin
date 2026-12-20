@@ -76,10 +76,11 @@ internal static class CharacterNameTranslatePatch
                      ("CRC.MessageAppManager", "SendMessage"),
                      ("CRC.UI.SNS.SNSPostItem", "Initialization"),
                      ("CRC.UI.SNS.SNSExpandWindow", "CreateSNSComment"),
-                     ("CrcMove.PhotoMode.UI.CharaSelectTabButton", "Setting"),
-                     ("CrcMove.PhotoMode.UI.EyeTargetSelectTabButton", "UpdateChara"),
+                     ("CRC.UI.MainCharacterSelectItem", "Initialization"),
+                     ("CRC.UI.SelectTheMainCharacterManager", "ApplyMainCharacterInformation"),
                      ("CRC.UI.ToDoListUIManager", "OpenConfirm"),
-                     ("CRCRomanceSystem.RomanceMenuControl", "OnEnable")
+                     ("CRCRomanceSystem.RomanceMenuControl", "OnEnable"),
+                     ("MiniGameMode.BowlingDependenciesContainer", "GetPlayerName")
                  })
         {
             var type = typeof(GameMain).Assembly.GetType(typeName);
@@ -356,7 +357,7 @@ internal static class CharacterNameTranslatePatch
         if (string.IsNullOrWhiteSpace(original)) return original;
         try
         {
-            if (TextTranslateManager.TryGetOriginalTranslation(original, out var translated, new TextContext(name)))
+            if (TextTranslateManager.TryGetNameTranslation(original, out var translated, name))
                 return translated;
         }
         catch (Exception exception)
