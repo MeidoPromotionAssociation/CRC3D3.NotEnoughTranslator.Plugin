@@ -50,13 +50,113 @@ Both text modules can read matching entries directly from ZIP archives in their 
 
 ## 2. Loading Order and Overrides
 
-1. Within each module, read files directly in its resource directory first, sorted by filename using Ordinal comparison.
-2. Read that module's subdirectories in Ordinal directory-name order, also sorting files within each directory by Ordinal comparison.
-3. Process a ZIP at its own position in that sequence. Entries are sorted by their full names by default; disabling `AllowFilesInZipLoadInOrder` uses their original archive order instead.
-4. For duplicate UI terms or exact source strings, a later valid entry overrides an earlier one.
-5. Try regex rules in reverse loading order, giving later rules priority. Stop after the first successful rule; do not chain further rules.
+Loading order decides which translation wins when the same key appears more than once inside a module. NET's four resource modules load and query independently, and **modules never override each other**: UI CSV entries are queried only by I2, general-text JSONL entries only by general-text entry points, and `UI/Sprite` and `Texture` keep separate image catalogs.
 
-Exact text matching always takes precedence over regex rules. Loading order is not game display order or a translation hit-rate measurement.
+**Core rule: within one module, a later valid entry overrides an earlier one with the same key.** Regex rules work the other way around: later-loaded rules are tried first.
+
+### 2.1 Scan Scope and File Types
+
+| Module | Directory | Loose files | ZIP |
+| --- | --- | --- | --- |
+| UI text | `UI/Text` | `.csv` | Reads `.csv` entries inside |
+| General text | `Text` | `.jsonl` | Reads `.jsonl` entries inside |
+| UI sprites | `UI/Sprite` | `.png`, `.jpg`, `.jpeg` | Not read |
+| Whole textures | `Texture` | `.png`, `.jpg`, `.jpeg` | Not read |
+
+- Each module scans only its own directory and its subdirectories; it never looks in another module's directory.
+- Extension matching is case-insensitive.
+- Both text modules read `.zip` archives in their own directory without extracting them to disk, but process only entries whose extension matches that module: a `.jsonl` inside a UI ZIP, a `.csv` inside a Text ZIP, and nested `.zip` archives are skipped.
+- There are no target-language subdirectories and no language-selection options.
+
+### 2.2 File and Directory Order
+
+1. **Root files first**: read files directly in the module directory (not subdirectories), sorted by full path using character-by-character comparison.
+2. **Then all subdirectories**: collect every subdirectory at all depths, sort them by full path using character-by-character comparison, and read each directory's direct files, also sorted by full path using character-by-character comparison.
+3. **Subdirectories are flattened and sorted by full path**, not walked depth-first one top-level directory at a time. For example, `A\sub\x.jsonl` sorts before `B\b.jsonl`, so it is read first.
+4. **A ZIP is processed at its own position**: it is just another file in its directory, sorted with its siblings by name. When its turn comes, all of its entries are processed before moving on to the next file.
+5. **Entry order inside a ZIP**:
+   - `2General` → `AllowFilesInZipLoadInOrder/允许 ZIP 文件内文件按顺序加载` is enabled by default: entries are processed by full entry name (including in-archive subdirectories) using character-by-character comparison.
+   - When disabled, entries follow their original storage order in the archive, which depends on the archiving tool and is usually not filename order.
+   - Changing this option triggers a resource reload on the main thread.
+
+These comparisons do not follow alphabetical, pinyin, stroke, or system-locale conventions. Instead, they compare the Unicode code point of each character in turn: the character with the smaller code comes first; if the first characters are equal, compare the next, and so on; when one name is a prefix of the other, the shorter one comes first. The comparison is case-sensitive and does not treat consecutive digits as a single number. A typical order is `0-9` < `A-Z` < `a-z` < CJK characters. For example:
+
+- `10_patch.jsonl` comes before `2_base.jsonl` (the first character `1` has a smaller code than `2`); it is not sorted by numeric value 2 < 10.
+- `Z_patch.jsonl` comes before `a.jsonl` (uppercase letters have smaller codes than lowercase letters).
+- `10_ai` comes before `10_ai_backup` (the former is a prefix of the latter, so the shorter one comes first).
+
+Zero-pad numeric prefixes (`01_`, `02_`, …, `10_`) when they control priority.
+
+### 2.3 Override Rules
+
+| Entry type | Override key | Behavior |
+| --- | --- | --- |
+| UI CSV entry | `Term` (trimmed, case-sensitive, exact character match) | Later entry overrides earlier entry |
+| General exact entry | `original` (case-sensitive, exact character match) | Later entry overrides; originals with character-name placeholders also override by the placeholder-case-normalized key |
+| General contextual entry | Same `original` and exactly the same context conditions | Later entry overrides |
+| General regex rule | Not deduplicated; all rules retained | Tried in reverse loading order, later rules first, stopping at the first match |
+| UI sprite / whole texture | Filename without directory and extension, case-insensitive | Later file overrides and logs a duplicate-name warning |
+
+- **Invalid or ignored entries never override existing translations**: blank translations, empty terms, malformed JSONL lines, and invalid regexes are ignored or skipped with log messages; they do not clear an earlier value for the same key.
+- **"Same conditions" for contextual entries**: `context.kag.filename` ignores case and a `.ks` suffix, and character-name placeholders in `context.kag.speaker` ignore case; the other `context.kag` fields, all three `context.ui` fields, and `context.name` `source`, `kind`, and `id` are case-sensitive. Entries with more fields and more specific conditions still outrank entries with fewer fields regardless of loading order; loading order decides only between entries with exactly the same conditions.
+- **Regex never overrides an exact entry**: whole-string exact matching always takes precedence over regex, so a later regex cannot shadow an earlier exact translation. Loading order only affects overrides between exact entries of the same kind and the order in which regex rules are tried. Loading order is not game display order or a translation hit-rate measurement.
+- **Modules do not affect each other**: when the same text has both a UI CSV entry and a general-text entry, the display entry point decides which one is queried. When `Image.sprite` matches both `UI/Sprite` and `Texture`, UI sprite replacement is tried first; see section 5.
+- **A read failure rejects the whole new snapshot**: any file-level read failure (a corrupt ZIP, a CSV structure error, and so on) makes that module's load fail and retains the previous resource snapshot. A single malformed JSONL line only skips that line and does not affect other entries in the same file.
+
+### 2.4 Loading Example
+
+Assume this `Text` directory structure:
+
+```text
+BepInEx/NotEnoughTranslator/Text/
+├── 01_base.jsonl
+├── 02_dlc.zip
+│   ├── b_dlc2.jsonl
+│   └── a_dlc1.jsonl
+├── Z_patch.jsonl
+├── 10_ai/
+│   ├── ai.jsonl
+│   └── extra.zip
+│       └── more.jsonl
+└── 20_manual/
+    └── manual.jsonl
+```
+
+Loading order:
+
+1. `01_base.jsonl` (root file, sorted by name)
+2. `02_dlc.zip` (root file)
+   - With the default `AllowFilesInZipLoadInOrder = true`, entry order is `a_dlc1.jsonl` → `b_dlc2.jsonl`
+   - When disabled, original archive storage order is used
+3. `Z_patch.jsonl` (root file; even though its name starts with `Z`, it still comes before every subdirectory)
+4. `10_ai/ai.jsonl` (subdirectories sorted by full path; `10_ai` comes first)
+5. `10_ai/extra.zip` → `more.jsonl`
+6. `20_manual/manual.jsonl`
+
+`20_manual/manual.jsonl` is loaded last and has the highest priority: its exact entries and regex rules override same-key entries from earlier files or are tried first. Note that the root file `Z_patch.jsonl` loads earlier than files under `10_ai/` and therefore has lower priority.
+
+### 2.5 Layered Priority Suggestion
+
+As with JAT, organize translation quality into subdirectories with zero-padded numeric prefixes:
+
+```text
+BepInEx/NotEnoughTranslator/
+├── UI/Text/
+│   ├── 01_base/
+│   ├── 02_manual/
+│   └── 99_override/
+└── Text/
+    ├── 01_machine/
+    ├── 02_ai/
+    ├── 03_manual/
+    └── 99_override/
+```
+
+- Zero-pad numeric prefixes (`01_`, `02_`, …, `10_`) so the character comparison order matches numeric order.
+- Put more basic, lower-quality translations in lower-numbered directories; put manually reviewed translations in higher-numbered directories so they automatically override same-key entries from earlier directories.
+- Put temporary personal fixes and highest-priority overrides in the highest-numbered directory (such as `99_override`).
+- **Do not put override files in the module root**: direct root files always load before any subdirectory, so a same-key root entry is overridden by files in subdirectories. To keep some source text unchanged, put an exact entry whose `original` equals its `text` in the last-loaded directory (see section 4.1, "Preserving Source Text with Exact Entries").
+- Files within one directory are sorted by filename using the same character-by-character comparison, so filenames can also control order; across directories, directory order takes precedence.
 
 ## 3. UI Translation: CSV
 
@@ -116,7 +216,7 @@ NET does not use JAT's TXT files, a leading `$` regex marker, or custom multilin
 
 ### 4.1 Exact Matching
 
-The catalog uses ordinal exact matching on source strings and ignores blank translations. Scenario exact matching ignores the case of valid character-name placeholders, such as `[sf]` and `[SF]` or `[hf6]` and `[HF6]`. Other source characters remain case-sensitive.
+The catalog uses exact character-by-character matching (case-sensitive) on source strings and ignores blank translations. Scenario exact matching ignores the case of valid character-name placeholders, such as `[sf]` and `[SF]` or `[hf6]` and `[HF6]`. Other source characters remain case-sensitive.
 
 Use any combination of the following `context.kag` fields to scope dialogue, speaker names, or choices. You can copy `filename` from the script archive. Character-name placeholders in `speaker` also match case-insensitively. Match the other fields using the exact values from the game's dump records. Omit `context` for a general entry.
 
@@ -541,7 +641,7 @@ The plugin creates `Dump/UI/Text`, `Dump/UI/Sprite`, `Dump/Text`, and `Dump/Text
 - `EnableTextDump` exports misses after general-text resources load. UI entries are deduplicated by source text and all available `context.ui` fields. Scenario entries use the catalog's source and context matching rules for deduplication. A standalone character-name placeholder is skipped. Placeholders in dialogue and `context.kag.speaker` keep their original spelling in the dump. Keep the fields that distinguish a translation to let an entry cover several locations. Dictionary-only probes do not trigger dumps.
 - `EnableSpriteDump` exports uGUI sprites without an applied UI replacement to `Dump/UI/Sprite`. Keep `[3UI]`'s `EnableUISpriteReplace` on, even when `UI/Sprite` is empty. NET checks active images when resources load or reload and captures sprites as images are enabled or assigned. It reconstructs rotated or tightly packed atlas entries at the sprite's original size with transparency. Existing PNGs are preserved.
 - `EnableTexturesDump`: when a sprite loads without a matching replacement, its original texture is encoded as PNG into `Dump/Texture` (unreadable textures are copied through a temporary RenderTexture first). Each name is attempted once per run; existing files are not overwritten, and incomplete temporary writes are not published as PNG files. This dumps only sprites that actually load, not the whole game.
-- UI terms and general text are deduplicated separately with Ordinal matching for the plugin session. Hot reloads do not reset these records. CSV quoting and JSON escaping preserve commas, quotes, backslashes, and line breaks; there is no normalized TXT copy.
+- UI terms and general text are deduplicated separately with exact case-sensitive character matching for the plugin session. Hot reloads do not reset these records. CSV quoting and JSON escaping preserve commas, quotes, backslashes, and line breaks; there is no normalized TXT copy.
 - `TermDumpThreshold` and `TextDumpThreshold` each default to `100`. Reaching a threshold, pressing the optional `FlushDump` shortcut, changing dump settings, reloading resources, or shutting down the plugin flushes buffered records. There is no periodic or per-frame flush. Failed writes retain their buffers for a later explicit retry; a process crash can still lose unwritten records.
 
 CSV and JSONL dumps use separate timestamped session files. Fill in their empty translation fields, then place the completed files under `UI/Text` or `Text` and reload. After editing PNGs, place individual sprites under `UI/Sprite` and whole textures under `Texture`.
