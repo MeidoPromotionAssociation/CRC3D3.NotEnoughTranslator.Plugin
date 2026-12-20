@@ -102,6 +102,28 @@ public static class TextTranslateManager
     }
 
     /// <summary>
+    /// 先按人名语境查询显示用译名，未命中时回退到通用词库，仅两者都未命中时导出。
+    /// Look up a display name by name context first, fall back to the general catalog, and dump only when both miss.
+    /// </summary>
+    /// <param name="sourceText">待查询的名字原文 / The source name text to look up.</param>
+    /// <param name="translation">命中时返回的译文 / The translation returned on a match.</param>
+    /// <param name="name">人名来源、字段及角色标识 / The name source, field, and character identifier.</param>
+    /// <returns>人名语境词条或通用词条命中时为 true / True when a name-context or general entry matches.</returns>
+    internal static bool TryGetNameTranslation(string sourceText, out string translation, NameTextContext name)
+    {
+        var catalog = _catalog;
+        var context = new TextContext(name);
+        var found = catalog.TryGetTranslation(sourceText, context, out translation);
+        if (!found) found = catalog.TryGetTranslation(sourceText, out translation);
+        if (LogManager.IsEnabled(LogLevel.Debug) && catalog != TranslationCatalog.Empty && !string.IsNullOrWhiteSpace(sourceText))
+            LogLookup(sourceText, translation, found, context);
+        if (found) return true;
+        if (catalog != TranslationCatalog.Empty && NotEnoughTranslator.EnableTextDump.Value)
+            DumpManager.DumpText(sourceText, context);
+        return false;
+    }
+
+    /// <summary>
     /// 记录通用文本查询、匹配结果及可用语境。
     /// Log a general-text lookup, its result, and any available context.
     /// </summary>

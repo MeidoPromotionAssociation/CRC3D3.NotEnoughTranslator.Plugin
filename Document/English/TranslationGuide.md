@@ -236,7 +236,9 @@ Set `EnableCharacterNameTranslation/启用角色名字翻译` to `true` under `[
 
 Copy the source text and identifier from `EnableTextDump` records. Entries with an `id` or `filename` take precedence over broader entries of the same source. Literal speaker names look up `context.kag` entries first, then `context.name` and the general catalog. Character placeholders in dialogue and choices use `cast` or `npc` entries when they expand.
 
-Cast and NPC translations appear at supported display calls, including character cards, selection screens, messages, and photo mode. The original names stay in game state and saves. Scenario voice and lip-sync lookup also uses the original NPC name. Screens pick up a reloaded catalog the next time they display a name.
+Display names look up `context.name` entries first and fall back to the general catalog per name part; full names translate the surname and given name separately and join them using the game's format.
+
+Cast and NPC translations appear at supported display calls, including character cards, selection screens, messages, and the bowling mini-game. The original names stay in game state and saves. Scenario voice and lip-sync lookup also uses the original NPC name. Screens pick up a reloaded catalog the next time they display a name.
 
 #### Preserving Source Text with Exact Entries
 
